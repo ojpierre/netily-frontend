@@ -13,6 +13,13 @@ import {
   type AppearanceFont,
 } from '@/lib/appearance-fonts'
 import { safeStorage } from '@/lib/safe-storage'
+import {
+  SEASONAL_SCHEDULE_STORAGE_KEY,
+  parseSchedule,
+  scheduleState,
+  toLocalISODate,
+  type SeasonalSchedule,
+} from '@/lib/seasonal-schedule'
 
 export type ColorTheme =
   | 'blue'
@@ -39,10 +46,21 @@ export type ColorTheme =
   | 'packet-flow'
   | 'evergreen'
   | 'fairy-lights'
+  | 'gnome-village'
+  | 'sleigh-ride'
 
 interface NetilyThemeContextValue {
+  /** The theme showing right now (a scheduled seasonal theme while it runs, otherwise the usual theme). */
   colorTheme: ColorTheme
+  /** Picks the usual theme. Picking a non-seasonal theme also ends any seasonal schedule. */
   setColorTheme: (theme: ColorTheme) => void
+  /** The usual theme that shows outside a seasonal schedule. */
+  baseTheme: ColorTheme
+  seasonalSchedule: SeasonalSchedule | null
+  /** Starts, changes or (with null) cancels the seasonal schedule. */
+  setSeasonalSchedule: (schedule: SeasonalSchedule | null) => void
+  /** Local "YYYY-MM-DD", kept current so schedules switch at midnight. */
+  today: string
   appearanceFont: AppearanceFont
   setAppearanceFont: (font: AppearanceFont) => void
   /** Motion themes only: freezes the animated background (spinners keep moving). */
@@ -53,6 +71,10 @@ interface NetilyThemeContextValue {
 const NetilyThemeContext = React.createContext<NetilyThemeContextValue>({
   colorTheme: 'blue',
   setColorTheme: () => {},
+  baseTheme: 'blue',
+  seasonalSchedule: null,
+  setSeasonalSchedule: () => {},
+  today: '',
   appearanceFont: DEFAULT_APPEARANCE_FONT,
   setAppearanceFont: () => {},
   motionPaused: false,
@@ -88,6 +110,8 @@ export const COLOR_THEMES: { value: ColorTheme; label: string; preview: string }
   { value: 'packet-flow', label: 'Packet Flow', preview: 'linear-gradient(135deg,#1c1210,#ea580c,#fbbf24)' },
   { value: 'evergreen', label: 'Evergreen', preview: 'linear-gradient(135deg,#0f3d2e,#14764a,#cc3336)' },
   { value: 'fairy-lights', label: 'Fairy Lights', preview: 'linear-gradient(135deg,#1a1630,#be2132,#e6ac3d)' },
+  { value: 'gnome-village', label: 'Gnome Village', preview: 'linear-gradient(135deg,#f3ece0,#b23a2e,#5f7d5a)' },
+  { value: 'sleigh-ride', label: 'Sleigh Ride', preview: 'linear-gradient(135deg,#0c1530,#c8102e,#f2c14e)' },
 ]
 
 /**
@@ -139,10 +163,34 @@ export const MOTION_THEMES: {
     spinner: 'Ring of bulbs',
     season: 'christmas',
   },
+  {
+    value: 'gnome-village',
+    label: 'Gnome Village',
+    idea: 'Nordic gnomes in the snow',
+    description: 'A family of gnomes waddles in the snow, and one keeps peeking out to check on you. Warm wool colours, a knitted stitch band under the header.',
+    spinner: 'Rolling yarn ball',
+    season: 'christmas',
+  },
+  {
+    value: 'sleigh-ride',
+    label: 'Sleigh Ride',
+    idea: "Santa's sleigh over the rooftops",
+    description: "Santa and his reindeer fly past the moon over snowy rooftops with smoking chimneys, and a trail of gold sparkles runs under the header.",
+    spinner: 'Peppermint swirl',
+    season: 'christmas',
+  },
 ]
 
 export function isMotionTheme(theme: string | null | undefined): boolean {
   return MOTION_THEMES.some((item) => item.value === theme)
+}
+
+export function isSeasonalTheme(theme: string | null | undefined): boolean {
+  return MOTION_THEMES.some((item) => item.value === theme && !!item.season)
+}
+
+export function themeLabel(theme: string): string {
+  return COLOR_THEMES.find((item) => item.value === theme)?.label ?? theme
 }
 
 const MOTION_PAUSED_STORAGE_KEY = 'netily-motion-paused'
@@ -154,22 +202,78 @@ function applyMotionPaused(paused: boolean) {
 
 const COLOR_THEME_VALUES = COLOR_THEMES.map((theme) => theme.value)
 
+const COLOR_THEME_STORAGE_KEY = 'netily-color-theme'
+
 function ColorThemeProvider({ children }: { children: React.ReactNode }) {
-  const [colorTheme, setColorThemeState] = React.useState<ColorTheme>('blue')
+  const [baseTheme, setBaseTheme] = React.useState<ColorTheme>('blue')
+  const [seasonalSchedule, setSeasonalScheduleState] = React.useState<SeasonalSchedule | null>(null)
+  const [today, setToday] = React.useState(() => toLocalISODate(new Date()))
   const [appearanceFont, setAppearanceFontState] = React.useState<AppearanceFont>(DEFAULT_APPEARANCE_FONT)
   const [motionPaused, setMotionPausedState] = React.useState(false)
   const [mounted, setMounted] = React.useState(false)
 
+  const scheduleRunning = !!seasonalSchedule && scheduleState(seasonalSchedule, today) === 'active'
+  const colorTheme: ColorTheme = scheduleRunning ? (seasonalSchedule!.theme as ColorTheme) : baseTheme
+
+  // Paint whichever theme is showing; this also flips the theme at the schedule's start and end.
+  React.useEffect(() => {
+    if (mounted) document.documentElement.setAttribute('data-theme', colorTheme)
+  }, [colorTheme, mounted])
+
+  // Keep "today" current: a minute tick, plus a check whenever the tab comes back into view.
+  React.useEffect(() => {
+    const refresh = () => setToday((prev) => {
+      const next = toLocalISODate(new Date())
+      return next === prev ? prev : next
+    })
+    const timer = window.setInterval(refresh, 60_000)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
+
+  // A finished schedule is cleared, so the usual theme is back for good.
+  React.useEffect(() => {
+    if (seasonalSchedule && scheduleState(seasonalSchedule, today) === 'ended') {
+      setSeasonalScheduleState(null)
+      safeStorage.remove(SEASONAL_SCHEDULE_STORAGE_KEY)
+    }
+  }, [seasonalSchedule, today])
+
+  // Other tabs: follow theme and schedule changes made elsewhere.
+  React.useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === COLOR_THEME_STORAGE_KEY && event.newValue && COLOR_THEME_VALUES.includes(event.newValue as ColorTheme)) {
+        setBaseTheme(event.newValue as ColorTheme)
+      }
+      if (event.key === SEASONAL_SCHEDULE_STORAGE_KEY) {
+        setSeasonalScheduleState(parseSchedule(event.newValue, isSeasonalTheme))
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
   React.useEffect(() => {
     setMounted(true)
     // Read from localStorage on mount
-    const saved = safeStorage.get('netily-color-theme') as ColorTheme | null
+    const saved = safeStorage.get(COLOR_THEME_STORAGE_KEY) as ColorTheme | null
+    let schedule = parseSchedule(safeStorage.get(SEASONAL_SCHEDULE_STORAGE_KEY), isSeasonalTheme)
     if (saved && COLOR_THEME_VALUES.includes(saved)) {
-      setColorThemeState(saved)
-      document.documentElement.setAttribute('data-theme', saved)
-    } else {
-      document.documentElement.setAttribute('data-theme', 'blue')
+      if (isSeasonalTheme(saved)) {
+        // Saved before schedules existed: keep it on (open-ended) over the default theme
+        schedule = schedule ?? { theme: saved, start: toLocalISODate(new Date()), end: null, preset: 'open' }
+        safeStorage.set(SEASONAL_SCHEDULE_STORAGE_KEY, JSON.stringify(schedule))
+        safeStorage.set(COLOR_THEME_STORAGE_KEY, 'blue')
+      } else {
+        setBaseTheme(saved)
+      }
     }
+    setSeasonalScheduleState(schedule)
 
     const savedPaused = safeStorage.get(MOTION_PAUSED_STORAGE_KEY) === '1'
     setMotionPausedState(savedPaused)
@@ -212,11 +316,22 @@ function ColorThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  const setColorTheme = React.useCallback((theme: ColorTheme) => {
-    setColorThemeState(theme)
-    safeStorage.set('netily-color-theme', theme)
-    document.documentElement.setAttribute('data-theme', theme)
+  const setSeasonalSchedule = React.useCallback((schedule: SeasonalSchedule | null) => {
+    setSeasonalScheduleState(schedule)
+    if (schedule) safeStorage.set(SEASONAL_SCHEDULE_STORAGE_KEY, JSON.stringify(schedule))
+    else safeStorage.remove(SEASONAL_SCHEDULE_STORAGE_KEY)
   }, [])
+
+  const setColorTheme = React.useCallback((theme: ColorTheme) => {
+    if (isSeasonalTheme(theme)) {
+      // Seasonal themes always run on a schedule; without one they stay on until changed
+      setSeasonalSchedule({ theme, start: toLocalISODate(new Date()), end: null, preset: 'open' })
+      return
+    }
+    setBaseTheme(theme)
+    safeStorage.set(COLOR_THEME_STORAGE_KEY, theme)
+    setSeasonalSchedule(null)
+  }, [setSeasonalSchedule])
 
   const setAppearanceFont = React.useCallback((font: AppearanceFont) => {
     setAppearanceFontState(applyAppearanceFont(font))
@@ -235,7 +350,20 @@ function ColorThemeProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <NetilyThemeContext.Provider value={{ colorTheme, setColorTheme, appearanceFont, setAppearanceFont, motionPaused, setMotionPaused }}>
+    <NetilyThemeContext.Provider
+      value={{
+        colorTheme,
+        setColorTheme,
+        baseTheme,
+        seasonalSchedule,
+        setSeasonalSchedule,
+        today,
+        appearanceFont,
+        setAppearanceFont,
+        motionPaused,
+        setMotionPaused,
+      }}
+    >
       {children}
     </NetilyThemeContext.Provider>
   )

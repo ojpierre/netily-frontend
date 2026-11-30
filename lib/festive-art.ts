@@ -80,3 +80,75 @@ export function lightStrings(
     return { d, bulbs }
   })
 }
+
+export interface House {
+  /** Walls plus chimney, drawn first. */
+  body: string
+  roof: string
+  /** Snow resting on the upper part of the roof. */
+  snow: string
+  windows: { x: number; y: number; w: number; h: number; delay: number; blink: boolean }[]
+  /** Top centre of the chimney, where smoke rises from (null when the house has none). */
+  chimney: { x: number; y: number } | null
+}
+
+/**
+ * A row of pitched-roof houses in a 1000-wide viewBox (Sleigh Ride). Houses overlap
+ * slightly, so render them in order. `scale` shrinks a back row.
+ */
+export function rooftops(baseY: number, seed: number, scale = 1): House[] {
+  const houses: House[] = []
+  let x = -30
+  let i = 0
+  const f = (v: number) => v.toFixed(1)
+  while (x < 1030) {
+    const r1 = (i * 37 + seed * 11) % 61
+    const r2 = (i * 53 + seed * 7) % 47
+    const w = (78 + r1) * scale
+    const h = (44 + r2) * scale
+    const rh = w * 0.42
+    const top = baseY - h
+    const apexX = x + w / 2
+    const apexY = top - rh
+    const roofAt = (px: number) => top - rh * (1 - Math.abs(px - apexX) / (w / 2 + 5))
+
+    let body = `M${f(x)} ${baseY}V${f(top)}H${f(x + w)}V${baseY}Z`
+    let chimney: House["chimney"] = null
+    if ((i + seed) % 3 !== 1) {
+      const cx = x + w * (i % 2 ? 0.27 : 0.7)
+      const cw = 11 * scale
+      const cTop = roofAt(cx) - 16 * scale
+      body += `M${f(cx - cw / 2)} ${f(roofAt(cx) + 4)}V${f(cTop)}h${f(cw)}V${f(roofAt(cx) + 4)}Z`
+      chimney = { x: Math.round(cx * 10) / 10, y: Math.round(cTop * 10) / 10 }
+    }
+    const roof = `M${f(x - 5)} ${f(top + 1)}L${f(apexX)} ${f(apexY)}L${f(x + w + 5)} ${f(top + 1)}Z`
+    // Snow cap: the top ~45% of the roof with a soft scalloped lower edge
+    const t = 0.45
+    const lx = apexX - (w / 2 + 5) * t
+    const rx = apexX + (w / 2 + 5) * t
+    const sy = apexY + rh * t
+    const snow = `M${f(apexX)} ${f(apexY - 1.5)}L${f(rx + 1)} ${f(sy)}Q${f((rx + apexX) / 2)} ${f(sy + 5 * scale)} ${f(apexX)} ${f(sy - 1)}Q${f((lx + apexX) / 2)} ${f(sy + 6 * scale)} ${f(lx - 1)} ${f(sy)}Z`
+
+    const windows: House["windows"] = []
+    const ww = 9 * scale
+    const wh = 12 * scale
+    const wy = top + h * 0.3
+    const slots = w > 105 * scale ? [0.26, 0.62] : [0.42]
+    slots.forEach((s, k) => {
+      const n = i * 3 + k + seed
+      windows.push({
+        x: Math.round((x + w * s) * 10) / 10,
+        y: Math.round(wy * 10) / 10,
+        w: ww,
+        h: wh,
+        delay: -((n * 17) % 90) / 10,
+        blink: n % 4 === 0,
+      })
+    })
+
+    houses.push({ body, roof, snow, windows, chimney })
+    x += w * (0.8 + (r2 % 3) * 0.08)
+    i++
+  }
+  return houses
+}

@@ -3,7 +3,7 @@
 import { useId, type CSSProperties } from "react"
 import { cn } from "@/lib/utils"
 import { useColorTheme, type ColorTheme } from "@/components/theme-provider"
-import { lightStrings, pineRow } from "@/lib/festive-art"
+import { lightStrings, pineRow, rooftops } from "@/lib/festive-art"
 
 /*
  * Ambient background for the motion themes (including the Christmas ones). Purely decorative:
@@ -232,12 +232,232 @@ function FairyLightsBackdrop() {
   )
 }
 
+// ── Gnome Village ────────────────────────────────────────────────
+
+/** One gnome, drawn standing on its feet at (0, 0). Colours come from theme tokens. */
+function GnomeFigure({ hat, coat }: { hat: 1 | 2 | 3 | 4; coat: 1 | 2 | 3 }) {
+  return (
+    <>
+      <path className="nm-gnome-coat" style={{ fill: `var(--nm-coat-${coat})` }} d="M-30 0C-31-28-22-50 0-52C22-50 31-28 30 0Z" />
+      <path className="nm-gnome-beard" d="M-23-50C-30-34-18-6 0-2C18-6 30-34 23-50Z" />
+      <g className="nm-gnome-hat">
+        <path style={{ fill: `var(--nm-hat-${hat})` }} d="M-27-48C-24-86-14-122 6-150C2-122 18-88 27-48Q0-40-27-48Z" />
+        <path className="nm-gnome-band" d="M-27-48Q0-40 27-48L26.2-55Q0-47-26.2-55Z" />
+      </g>
+      <ellipse className="nm-gnome-nose" cx={0} cy={-45} rx={8.5} ry={7.5} />
+    </>
+  )
+}
+
+const GNOMES: { x: number; s: number; hat: 1 | 2 | 3; coat: 1 | 2 | 3; dur: number; delay: number; hop?: boolean }[] = [
+  { x: 214, s: 1.12, hat: 1, coat: 1, dur: 5.2, delay: -1.3 },
+  { x: 318, s: 0.92, hat: 2, coat: 2, dur: 4.4, delay: -3.1 },
+  { x: 408, s: 0.72, hat: 3, coat: 3, dur: 3.8, delay: -0.4, hop: true },
+]
+
+function pine(x: number, base: number, h: number) {
+  const w = h * 0.36
+  let d = ""
+  for (let t = 0; t < 3; t++) {
+    const top = base - h + t * h * 0.24
+    const bottom = base - h + h * (0.42 + t * 0.24)
+    const tw = w * (0.55 + t * 0.25)
+    d += `M${x} ${top}L${x + tw} ${bottom}L${x - tw} ${bottom}Z`
+  }
+  return d + `M${x - 4} ${base - h * 0.12}h8V${base}h-8Z`
+}
+
+const GNOME_PINES = pine(262, 216, 150) + pine(470, 214, 104) + pine(66, 214, 84)
+
+function Toadstool({ x, s }: { x: number; s: number }) {
+  return (
+    <g transform={`translate(${x} 216) scale(${s})`}>
+      <path className="nm-toad-stem" d="M-6 0C-7-10-5-20-4-25H4C5-20 7-10 6 0Z" />
+      <path className="nm-toad-cap" d="M-22-23C-20-43 20-43 22-23Q0-18-22-23Z" />
+      <circle className="nm-toad-dot" cx={-9} cy={-31} r={3} />
+      <circle className="nm-toad-dot" cx={6} cy={-35} r={2.4} />
+      <circle className="nm-toad-dot" cx={14} cy={-27} r={2} />
+    </g>
+  )
+}
+
+function GnomeVillageBackdrop() {
+  return (
+    <>
+      <div className="nm-snow-sway">
+        <div className="nm-snow nm-snow-far" />
+        <div className="nm-snow nm-snow-near" />
+      </div>
+      <svg className="nm-ground" viewBox="0 0 1000 40" preserveAspectRatio="none">
+        <path d="M0 40V20C150 10 300 24 500 15S850 9 1000 18V40Z" />
+      </svg>
+      <svg className="nm-gnomes" viewBox="0 0 560 230">
+        <path className="nm-gnome-pines" d={GNOME_PINES} />
+        {/* The shy one: pops up from behind the snow bank to check on you */}
+        <g transform="translate(128 232) scale(0.84)">
+          <g className="nm-gnome-peek">
+            <GnomeFigure hat={4} coat={3} />
+          </g>
+        </g>
+        <path className="nm-gnome-drift" d="M70 230C84 196 150 190 186 230Z" />
+        <Toadstool x={38} s={0.9} />
+        {GNOMES.map((g, i) => (
+          <g key={i} transform={`translate(${g.x} 222) scale(${g.s})`}>
+            <ellipse className="nm-gnome-shadow" cx={0} cy={0} rx={30} ry={4.5} />
+            <g className={cn("nm-gnome", g.hop && "nm-gnome-hop")} style={{ "--nm-dur": `${g.dur}s`, "--nm-delay": `${g.delay}s` } as Vars}>
+              <GnomeFigure hat={g.hat} coat={g.coat} />
+            </g>
+          </g>
+        ))}
+        {/* a little heart floats up now and then */}
+        <g transform="translate(300 128)">
+          <path className="nm-heart" d="M0 5C-7-1-9-6-5-8.5C-2.5-10 0-8 0-6.5C0-8 2.5-10 5-8.5C9-6 7-1 0 5Z" />
+        </g>
+        <Toadstool x={506} s={1.1} />
+        <path className="nm-gnome-drift" d="M0 230V216C60 207 120 218 190 212C260 206 330 218 400 211C470 205 520 215 560 210V230Z" />
+      </svg>
+    </>
+  )
+}
+
+// ── Sleigh Ride ──────────────────────────────────────────────────
+
+const FRONT_HOUSES = rooftops(200, 9)
+const BACK_HOUSES = rooftops(172, 4, 0.74)
+
+/** Leaping reindeer silhouette, facing right, centred on its body. */
+function Reindeer() {
+  return (
+    <>
+      <path d="M-26-2C-26-9-14-11 0-10C10-10 16-12 20-16L27-24C29-27 33-27 35-25L42-21C44-20 44-17 42-16L33-15C29-11 26-6 24 0C22 6 14 9 4 9C-8 10-20 9-24 5C-27 3-27 0-26-2ZM28-25L24-31L31-27Z" />
+      <path className="nm-reindeer-line" d="M30-26C28-34 24-40 18-46M26-37L32-43M22-41L19-48M32-26C33-32 37-36 41-40M36-35L40-31M18 6L28 10L36 8M13 7L21 14L29 15M-18 6L-30 10L-40 8M-22 4L-34 4L-44 0M-26-3L-31-8" />
+    </>
+  )
+}
+
+const REINDEER = [
+  { x: 196, y: 70, delay: 0 },
+  { x: 276, y: 61, delay: -0.22 },
+  { x: 356, y: 51, delay: -0.11 },
+]
+
+const TRAIL = [
+  { x: 52, y: 92, s: 1.1 },
+  { x: 38, y: 98, s: 0.9 },
+  { x: 26, y: 102, s: 1 },
+  { x: 15, y: 108, s: 0.7 },
+  { x: 6, y: 111, s: 0.55 },
+  { x: 44, y: 106, s: 0.5 },
+  { x: 22, y: 94, s: 0.45 },
+]
+
+const SPARKLE = "M0-5L1.2-1.2L5 0L1.2 1.2L0 5L-1.2 1.2L-5 0L-1.2-1.2Z"
+
+function SleighRideBackdrop() {
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "")
+  return (
+    <>
+      <div className="nm-stars" />
+      <div className="nm-stars nm-stars-b" />
+      <div className="nm-moon" />
+      <div className="nm-sleigh-track">
+        <svg className="nm-sleigh" viewBox="0 0 420 130">
+          {TRAIL.map((t, i) => (
+            <path
+              key={i}
+              className="nm-trail"
+              d={SPARKLE}
+              transform={`translate(${t.x} ${t.y}) scale(${t.s * 1.6})`}
+              style={{ "--nm-delay": `${-i * 0.23}s` } as Vars}
+            />
+          ))}
+          <g className="nm-sleigh-body">
+            {/* reins from Santa's hands to the lead reindeer */}
+            <path className="nm-reins" d="M80 76Q220 74 372 44" />
+            <g transform="translate(76 86)">
+              {/* sack, Santa, sleigh body and runner */}
+              <path d="M-40 0C-47-13-38-28-29-23C-25-20-23-10-25 0Z" />
+              <circle cx={-12} cy={-7} r={12.5} />
+              <circle cx={-8} cy={-22} r={6.2} />
+              <path d="M-14-25L-2-27L-21-38Z" />
+              <circle cx={-22} cy={-38} r={2.6} />
+              <path d="M-52 12H30C40 12 44 4 42-6L36-4C34 0 30 2 24 2H-30C-36 2-40-8-44-20C-48-25-57-20-54-14Z" />
+              <path className="nm-reindeer-line" d="M-6-10L6-10M-50 22H40C52 22 56 14 52 8M-36 22L-34 12M20 22L22 12" />
+            </g>
+            {REINDEER.map((r, i) => (
+              <g key={i} transform={`translate(${r.x} ${r.y})`}>
+                <g className="nm-reindeer" style={{ "--nm-delay": `${r.delay}s` } as Vars}>
+                  <Reindeer />
+                </g>
+              </g>
+            ))}
+          </g>
+        </svg>
+      </div>
+      <div className="nm-snow-sway">
+        <div className="nm-snow nm-snow-far" />
+      </div>
+      <svg className="nm-roofs" viewBox="0 0 1000 200" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <radialGradient id={`${uid}-smoke`}>
+            <stop offset="0%" style={{ stopColor: "var(--nm-smoke)" }} />
+            <stop offset="100%" style={{ stopColor: "var(--nm-smoke)", stopOpacity: 0 }} />
+          </radialGradient>
+        </defs>
+        <g className="nm-roofs-back">
+          {BACK_HOUSES.map((h, i) => (
+            <g key={i}>
+              <path className="nm-house" d={h.body} />
+              <path className="nm-roof" d={h.roof} />
+              <path className="nm-roof-snow" d={h.snow} />
+            </g>
+          ))}
+        </g>
+        {FRONT_HOUSES.map((h, i) => (
+          <g key={i}>
+            {h.chimney &&
+              [0, 1, 2].map((k) => (
+                <circle
+                  key={k}
+                  className="nm-smoke"
+                  cx={h.chimney!.x}
+                  cy={h.chimney!.y - 4}
+                  r={8}
+                  fill={`url(#${uid}-smoke)`}
+                  style={{ "--nm-delay": `${-k * 1.6 - i * 0.7}s` } as Vars}
+                />
+              ))}
+            <path className="nm-house" d={h.body} />
+            <path className="nm-roof" d={h.roof} />
+            <path className="nm-roof-snow" d={h.snow} />
+            {h.windows.map((w, k) => (
+              <rect
+                key={k}
+                className={cn("nm-window", w.blink && "nm-window-blink")}
+                x={w.x}
+                y={w.y}
+                width={w.w}
+                height={w.h}
+                rx={1.5}
+                style={{ "--nm-delay": `${w.delay}s` } as Vars}
+              />
+            ))}
+          </g>
+        ))}
+        <path className="nm-roofs-ground" d="M0 200V194C200 190 400 196 600 192S900 190 1000 193V200Z" />
+      </svg>
+    </>
+  )
+}
+
 const BACKDROPS: Partial<Record<ColorTheme, () => React.JSX.Element>> = {
   "fibre-pulse": FibreBackdrop,
   airwave: AirwaveBackdrop,
   "packet-flow": PacketBackdrop,
   evergreen: EvergreenBackdrop,
   "fairy-lights": FairyLightsBackdrop,
+  "gnome-village": GnomeVillageBackdrop,
+  "sleigh-ride": SleighRideBackdrop,
 }
 
 /** Renders the moving background when a motion theme is active, otherwise nothing. */

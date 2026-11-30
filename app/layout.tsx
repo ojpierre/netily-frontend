@@ -26,6 +26,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { ThemeProvider } from "@/components/theme-provider"
 import { PublicEngagementWidgets } from "@/components/public-engagement-widgets"
 import { APPEARANCE_FONT_STORAGE_KEY, DEFAULT_APPEARANCE_FONT } from "@/lib/appearance-fonts"
+import { SEASONAL_BOOT_SCRIPT } from "@/lib/seasonal-schedule"
 import "./globals.css"
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" })
@@ -515,7 +516,8 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               try {
-                const colorTheme = localStorage.getItem('netily-color-theme');
+                var colorTheme = localStorage.getItem('netily-color-theme');
+                ${SEASONAL_BOOT_SCRIPT}
                 if (colorTheme) {
                   document.documentElement.setAttribute('data-theme', colorTheme);
                 }

@@ -2713,7 +2713,7 @@ html:not(.dark) .public-site th {
 
 /* Shell base wash. isolation lets the z-index:-1 backdrop sit above the
    shell background but below every page element. */
-:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"]) .netily-admin-shell {
+:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"]) .netily-admin-shell {
   isolation: isolate;
 }
 
@@ -2940,7 +2940,7 @@ html:not(.dark) .public-site th {
 }
 
 /* ── Spinners (every Loader2 / Spinner across the app) ─────────── */
-:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"]) .lucide-loader-circle.animate-spin > * {
+:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"]) .lucide-loader-circle.animate-spin > * {
   visibility: hidden;
 }
 
@@ -3013,7 +3013,7 @@ html:not(.dark) .public-site th {
 }
 
 /* ── Skeletons: a themed sweep instead of a pulse ──────────────── */
-:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"]) [data-slot="skeleton"] {
+:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"]) [data-slot="skeleton"] {
   background-color: var(--muted);
   background-image: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--nm-sweep, var(--primary)) 24%, transparent) 50%, transparent 70%);
   background-size: 220% 100%;
@@ -3028,7 +3028,7 @@ html:not(.dark) .public-site th {
 }
 
 /* ── Header carrier line ───────────────────────────────────────── */
-:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"]) .netily-admin-header::after {
+:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"]) .netily-admin-header::after {
   content: "";
   position: absolute;
   left: 1rem;
@@ -3068,7 +3068,7 @@ html:not(.dark) .public-site th {
 }
 
 /* ── Active menu item: a slow sheen across the pill ────────────── */
-:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"]) .nav-active-pill {
+:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"]) .nav-active-pill {
   background-image: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.26) 50%, transparent 65%);
   background-size: 250% 100%;
   background-repeat: no-repeat;
@@ -3103,7 +3103,7 @@ html[data-motion="paused"] .netily-admin-header::after {
   .nm-packet {
     display: none;
   }
-  :is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"]) [data-slot="skeleton"] {
+  :is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"]) [data-slot="skeleton"] {
     animation: none;
     background-image: none;
   }
@@ -3485,4 +3485,496 @@ html[data-motion="paused"] .netily-admin-header::after {
   .nm-snow-far { opacity: 0.45; }
   .nm-bulb-glow { opacity: 0.6; }
   .nm-bokeh { display: none; }
+}
+
+
+/* ════════════════════════════════════════════════════════════════
+   CHRISTMAS MOTION THEMES II — Gnome Village, Sleigh Ride
+   Gnome Village: Nordic gnomes in the snow (one peeks out, one hops),
+   a rolling yarn-ball spinner and a knitted stitch band under the header.
+   Sleigh Ride: Santa's sleigh crosses the moon over snowy rooftops with
+   smoking chimneys, a peppermint spinner and a gold sparkle trail.
+   Chart colours validated for colour-blind separation in both modes.
+   ════════════════════════════════════════════════════════════════ */
+
+[data-theme="gnome-village"] {
+  --background: oklch(0.972 0.012 80);
+  --foreground: oklch(0.24 0.03 50);
+  --card: oklch(0.993 0.006 80);
+  --card-foreground: oklch(0.24 0.03 50);
+  --popover: oklch(0.993 0.006 80);
+  --popover-foreground: oklch(0.24 0.03 50);
+  --secondary: oklch(0.94 0.02 75);
+  --secondary-foreground: oklch(0.26 0.035 50);
+  --muted: oklch(0.93 0.018 75);
+  --muted-foreground: oklch(0.48 0.03 55);
+  --border: oklch(0.88 0.025 70);
+  --input: oklch(0.955 0.015 75);
+  --primary: oklch(0.5 0.15 30);
+  --primary-foreground: oklch(0.99 0.006 80);
+  --accent: oklch(0.86 0.06 145);
+  --accent-foreground: oklch(0.24 0.04 150);
+  --ring: oklch(0.5 0.15 30);
+  --chart-1: oklch(0.5 0.15 30);
+  --chart-2: oklch(0.655 0.13 80);
+  --chart-3: oklch(0.52 0.1 155);
+  --chart-4: oklch(0.58 0.11 245);
+  --chart-5: oklch(0.5 0.12 330);
+  --sidebar: oklch(0.22 0.025 50);
+  --sidebar-foreground: oklch(0.94 0.015 80);
+  --sidebar-primary: oklch(0.6 0.15 30);
+  --sidebar-primary-foreground: oklch(0.99 0.006 80);
+  --sidebar-accent: oklch(0.28 0.03 50);
+  --sidebar-accent-foreground: oklch(0.94 0.015 80);
+  --sidebar-border: oklch(0.33 0.03 50);
+  --sidebar-ring: oklch(0.6 0.15 30);
+  --nm-snow: oklch(0.7 0.035 60 / 0.5);
+  --nm-hat-1: oklch(0.55 0.16 28);
+  --nm-hat-2: oklch(0.6 0.075 150);
+  --nm-hat-3: oklch(0.76 0.12 80);
+  --nm-hat-4: oklch(0.62 0.08 240);
+  --nm-coat-1: oklch(0.58 0.035 250);
+  --nm-coat-2: oklch(0.52 0.045 60);
+  --nm-coat-3: oklch(0.66 0.02 80);
+  --nm-beard: oklch(0.985 0.008 85);
+  --nm-band: oklch(0.95 0.025 85);
+  --nm-skin: oklch(0.79 0.07 45);
+  --nm-drift: oklch(0.995 0.004 240);
+  --nm-pine: oklch(0.86 0.04 150);
+  --nm-toad: oklch(0.58 0.17 28);
+}
+
+[data-theme="gnome-village"].dark,
+.dark[data-theme="gnome-village"],
+.dark [data-theme="gnome-village"] {
+  --background: oklch(0.165 0.018 50);
+  --foreground: oklch(0.94 0.015 80);
+  --card: oklch(0.205 0.022 50);
+  --card-foreground: oklch(0.94 0.015 80);
+  --popover: oklch(0.205 0.022 50);
+  --popover-foreground: oklch(0.94 0.015 80);
+  --secondary: oklch(0.25 0.025 50);
+  --secondary-foreground: oklch(0.94 0.015 80);
+  --muted: oklch(0.28 0.025 50);
+  --muted-foreground: oklch(0.74 0.025 70);
+  --border: oklch(0.34 0.03 50);
+  --input: oklch(0.235 0.022 50);
+  --primary: oklch(0.62 0.16 30);
+  --primary-foreground: oklch(0.99 0.006 80);
+  --accent: oklch(0.8 0.07 145);
+  --accent-foreground: oklch(0.2 0.03 150);
+  --ring: oklch(0.65 0.15 30);
+  --chart-1: oklch(0.57 0.18 25);
+  --chart-2: oklch(0.665 0.12 85);
+  --chart-3: oklch(0.54 0.11 155);
+  --chart-4: oklch(0.64 0.1 240);
+  --chart-5: oklch(0.52 0.13 325);
+  --sidebar: oklch(0.13 0.016 50);
+  --sidebar-foreground: oklch(0.94 0.015 80);
+  --sidebar-primary: oklch(0.62 0.16 30);
+  --sidebar-primary-foreground: oklch(0.99 0.006 80);
+  --sidebar-accent: oklch(0.22 0.022 50);
+  --sidebar-accent-foreground: oklch(0.94 0.015 80);
+  --sidebar-border: oklch(0.29 0.025 50);
+  --sidebar-ring: oklch(0.62 0.16 30);
+  --nm-snow: oklch(1 0 0 / 0.85);
+  --nm-hat-1: oklch(0.58 0.17 28);
+  --nm-hat-2: oklch(0.56 0.08 150);
+  --nm-hat-3: oklch(0.72 0.12 80);
+  --nm-coat-1: oklch(0.52 0.04 250);
+  --nm-coat-2: oklch(0.48 0.05 60);
+  --nm-coat-3: oklch(0.58 0.02 80);
+  --nm-hat-4: oklch(0.58 0.09 240);
+  --nm-beard: oklch(0.9 0.012 85);
+  --nm-band: oklch(0.86 0.025 85);
+  --nm-skin: oklch(0.7 0.07 45);
+  --nm-drift: oklch(0.36 0.02 250);
+  --nm-pine: oklch(0.26 0.03 150);
+  --nm-toad: oklch(0.55 0.16 28);
+}
+
+[data-theme="sleigh-ride"] {
+  --background: oklch(0.975 0.008 250);
+  --foreground: oklch(0.21 0.035 265);
+  --card: oklch(0.995 0.004 250);
+  --card-foreground: oklch(0.21 0.035 265);
+  --popover: oklch(0.995 0.004 250);
+  --popover-foreground: oklch(0.21 0.035 265);
+  --secondary: oklch(0.94 0.015 250);
+  --secondary-foreground: oklch(0.23 0.04 265);
+  --muted: oklch(0.93 0.015 250);
+  --muted-foreground: oklch(0.48 0.03 260);
+  --border: oklch(0.88 0.02 250);
+  --input: oklch(0.955 0.012 250);
+  --primary: oklch(0.52 0.2 25);
+  --primary-foreground: oklch(0.99 0.004 250);
+  --accent: oklch(0.84 0.13 85);
+  --accent-foreground: oklch(0.21 0.035 265);
+  --ring: oklch(0.52 0.2 25);
+  --chart-1: oklch(0.52 0.2 25);
+  --chart-2: oklch(0.67 0.14 75);
+  --chart-3: oklch(0.55 0.13 250);
+  --chart-4: oklch(0.52 0.11 160);
+  --chart-5: oklch(0.52 0.14 315);
+  --sidebar: oklch(0.2 0.04 265);
+  --sidebar-foreground: oklch(0.94 0.012 250);
+  --sidebar-primary: oklch(0.6 0.2 25);
+  --sidebar-primary-foreground: oklch(0.99 0.004 250);
+  --sidebar-accent: oklch(0.27 0.045 265);
+  --sidebar-accent-foreground: oklch(0.94 0.012 250);
+  --sidebar-border: oklch(0.32 0.045 265);
+  --sidebar-ring: oklch(0.6 0.2 25);
+  --nm-snow: oklch(0.66 0.04 250 / 0.5);
+  --nm-sleigh: oklch(0.42 0.06 265 / 0.8);
+  --nm-moon: oklch(0.985 0.025 92);
+  --nm-moon-shade: oklch(0.9 0.04 85);
+  --nm-moon-glow: oklch(0.93 0.07 88 / 0.55);
+  --nm-trail: oklch(0.76 0.15 80);
+  --nm-house: oklch(0.86 0.025 262);
+  --nm-house-back: oklch(0.915 0.018 258);
+  --nm-roof: oklch(0.74 0.05 262);
+  --nm-roof-snow: oklch(0.995 0.003 250);
+  --nm-window: oklch(0.82 0.13 80);
+  --nm-smoke: oklch(0.8 0.012 260 / 0.55);
+  --nm-ground: oklch(0.995 0.003 250);
+}
+
+[data-theme="sleigh-ride"].dark,
+.dark[data-theme="sleigh-ride"],
+.dark [data-theme="sleigh-ride"] {
+  --background: oklch(0.145 0.035 265);
+  --foreground: oklch(0.95 0.012 85);
+  --card: oklch(0.19 0.04 265);
+  --card-foreground: oklch(0.95 0.012 85);
+  --popover: oklch(0.19 0.04 265);
+  --popover-foreground: oklch(0.95 0.012 85);
+  --secondary: oklch(0.24 0.04 265);
+  --secondary-foreground: oklch(0.95 0.012 85);
+  --muted: oklch(0.27 0.035 265);
+  --muted-foreground: oklch(0.74 0.03 255);
+  --border: oklch(0.33 0.045 265);
+  --input: oklch(0.22 0.04 265);
+  --primary: oklch(0.6 0.2 25);
+  --primary-foreground: oklch(0.99 0.004 250);
+  --accent: oklch(0.85 0.14 85);
+  --accent-foreground: oklch(0.2 0.04 265);
+  --ring: oklch(0.64 0.19 25);
+  --chart-1: oklch(0.57 0.2 22);
+  --chart-2: oklch(0.665 0.13 82);
+  --chart-3: oklch(0.64 0.11 245);
+  --chart-4: oklch(0.53 0.12 160);
+  --chart-5: oklch(0.54 0.14 315);
+  --sidebar: oklch(0.115 0.03 265);
+  --sidebar-foreground: oklch(0.95 0.012 85);
+  --sidebar-primary: oklch(0.6 0.2 25);
+  --sidebar-primary-foreground: oklch(0.99 0.004 250);
+  --sidebar-accent: oklch(0.21 0.04 265);
+  --sidebar-accent-foreground: oklch(0.95 0.012 85);
+  --sidebar-border: oklch(0.28 0.04 265);
+  --sidebar-ring: oklch(0.6 0.2 25);
+  --nm-snow: oklch(1 0 0 / 0.85);
+  --nm-sleigh: oklch(0.5 0.05 265);
+  --nm-moon: oklch(0.96 0.035 92);
+  --nm-moon-shade: oklch(0.84 0.05 85);
+  --nm-moon-glow: oklch(0.85 0.09 88 / 0.3);
+  --nm-trail: oklch(0.88 0.14 88);
+  --nm-house: oklch(0.2 0.04 265);
+  --nm-house-back: oklch(0.235 0.04 265);
+  --nm-roof: oklch(0.27 0.045 265);
+  --nm-roof-snow: oklch(0.86 0.02 250);
+  --nm-window: oklch(0.83 0.14 78);
+  --nm-smoke: oklch(0.62 0.02 260 / 0.4);
+  --nm-ground: oklch(0.8 0.02 250);
+}
+
+/* Shell washes */
+[data-theme="gnome-village"] .netily-admin-shell {
+  background-image:
+    radial-gradient(circle at 86% 4%, oklch(0.92 0.05 145 / 0.45), transparent 28rem),
+    radial-gradient(circle at 12% 0%, oklch(0.93 0.05 35 / 0.35), transparent 26rem),
+    linear-gradient(180deg, oklch(0.972 0.012 80), oklch(0.952 0.018 75));
+}
+.dark[data-theme="gnome-village"] .netily-admin-shell {
+  background-image:
+    radial-gradient(circle at 18% 0%, oklch(0.5 0.12 55 / 0.18), transparent 30rem),
+    radial-gradient(circle at 85% 4%, oklch(0.4 0.06 145 / 0.2), transparent 30rem),
+    linear-gradient(180deg, oklch(0.15 0.018 50), oklch(0.175 0.02 50));
+}
+[data-theme="sleigh-ride"] .netily-admin-shell {
+  background-image:
+    radial-gradient(circle at 88% 8%, oklch(0.95 0.05 88 / 0.55), transparent 24rem),
+    radial-gradient(circle at 10% 0%, oklch(0.93 0.04 25 / 0.3), transparent 26rem),
+    linear-gradient(180deg, oklch(0.955 0.018 255), oklch(0.978 0.006 250) 60%);
+}
+.dark[data-theme="sleigh-ride"] .netily-admin-shell {
+  background-image:
+    radial-gradient(circle at 88% 8%, oklch(0.55 0.08 88 / 0.16), transparent 26rem),
+    radial-gradient(circle at 20% 100%, oklch(0.4 0.1 265 / 0.3), transparent 32rem),
+    linear-gradient(180deg, oklch(0.115 0.035 268), oklch(0.165 0.04 262));
+}
+
+.nm-backdrop[data-nm="gnome-village"] { opacity: 0.92; }
+.dark .nm-backdrop[data-nm="gnome-village"] { opacity: 1; }
+.nm-backdrop[data-nm="sleigh-ride"] { opacity: 0.92; }
+.dark .nm-backdrop[data-nm="sleigh-ride"] { opacity: 1; }
+
+/* Gnome Village: a family of gnomes in the bottom corner */
+.nm-ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 5vh;
+  min-height: 28px;
+  fill: var(--nm-drift);
+}
+.nm-backdrop--contained .nm-ground { height: 12%; min-height: 0; }
+.nm-backdrop--contained .nm-moon { top: 30%; right: 6%; }
+.nm-backdrop--contained .nm-gnomes { right: 0; width: 72cqw; }
+.nm-gnomes {
+  position: absolute;
+  right: 3%;
+  bottom: 0;
+  width: min(60cqw, 560px);
+  height: auto;
+  overflow: hidden;
+}
+.nm-gnome-pines { fill: var(--nm-pine); }
+.nm-gnome-drift { fill: var(--nm-drift); }
+.nm-gnome-shadow { fill: color-mix(in oklab, var(--foreground) 10%, transparent); }
+.nm-gnome-beard { fill: var(--nm-beard); }
+.nm-gnome-band { fill: var(--nm-band); opacity: 0.9; }
+.nm-gnome-nose { fill: var(--nm-skin); }
+.nm-toad-stem { fill: var(--nm-beard); }
+.nm-toad-cap { fill: var(--nm-toad); }
+.nm-toad-dot { fill: var(--nm-beard); }
+.nm-gnome,
+.nm-gnome-hat,
+.nm-gnome-peek,
+.nm-heart {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.nm-gnome { animation: nm-gnome-sway var(--nm-dur, 5s) ease-in-out var(--nm-delay, 0s) infinite; }
+.nm-gnome-hat { animation: nm-gnome-hat calc(var(--nm-dur, 5s) * 0.7) ease-in-out var(--nm-delay, 0s) infinite; }
+.nm-gnome-hop { animation: nm-gnome-hop 5.6s cubic-bezier(0.3, 0, 0.3, 1) var(--nm-delay, 0s) infinite; }
+.nm-gnome-peek { animation: nm-gnome-peek 11s cubic-bezier(0.34, 1.3, 0.5, 1) -2s infinite; }
+.nm-heart {
+  fill: var(--nm-hat-1);
+  opacity: 0;
+  animation: nm-heart-float 9s ease-out -1s infinite;
+}
+@keyframes nm-gnome-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+@keyframes nm-gnome-hat {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(4deg); }
+}
+@keyframes nm-gnome-hop {
+  0%, 62%, 100% { transform: translateY(0) scale(1, 1); }
+  66% { transform: translateY(0) scale(1.06, 0.92); }
+  74% { transform: translateY(-16%) scale(0.97, 1.04); }
+  82% { transform: translateY(0) scale(1.05, 0.94); }
+  87% { transform: translateY(-5%) scale(1, 1); }
+  92% { transform: translateY(0); }
+}
+@keyframes nm-gnome-peek {
+  0%, 18%, 86%, 100% { transform: translateY(85%); }
+  30%, 70% { transform: translateY(0); }
+  48% { transform: translateY(0) rotate(-5deg); }
+  56% { transform: translateY(0) rotate(4deg); }
+}
+@keyframes nm-heart-float {
+  0%, 55% { opacity: 0; transform: translateY(0) scale(0.5); }
+  62% { opacity: 1; transform: translateY(-8px) scale(1); }
+  85% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateY(-46px) scale(1.15); }
+}
+
+/* Sleigh Ride: stars, a moon, the sleigh flying past and a snowy town below */
+.nm-stars {
+  position: absolute;
+  inset: 0 0 35% 0;
+  background-image:
+    radial-gradient(circle at 20px 30px, oklch(1 0 0 / 0.9) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 140px 90px, oklch(1 0 0 / 0.7) 0 0.8px, transparent 1.4px),
+    radial-gradient(circle at 90px 170px, oklch(0.95 0.06 90 / 0.9) 0 1.2px, transparent 1.8px),
+    radial-gradient(circle at 210px 40px, oklch(1 0 0 / 0.6) 0 0.8px, transparent 1.4px);
+  background-size: 240px 220px;
+  -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent);
+  mask-image: linear-gradient(180deg, #000 40%, transparent);
+  animation: nm-stars-twinkle 4.5s ease-in-out infinite alternate;
+}
+.nm-stars-b {
+  background-size: 330px 300px;
+  background-position: 110px 60px;
+  animation-duration: 6.5s;
+  animation-delay: -3s;
+}
+.nm-backdrop:not(.dark *) .nm-stars { display: none; }
+.nm-moon {
+  position: absolute;
+  right: 8%;
+  top: 24%;
+  width: clamp(36px, 8cqw, 120px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 62% 38%, color-mix(in oklab, var(--nm-moon-shade) 70%, transparent) 0 9%, transparent 10%),
+    radial-gradient(circle at 35% 66%, color-mix(in oklab, var(--nm-moon-shade) 60%, transparent) 0 12%, transparent 13%),
+    radial-gradient(circle at 40% 38%, var(--nm-moon) 0 55%, var(--nm-moon-shade) 100%);
+  box-shadow:
+    0 0 0 clamp(6px, 1.2cqw, 16px) color-mix(in oklab, var(--nm-moon-glow) 40%, transparent),
+    0 0 clamp(40px, 8cqw, 110px) clamp(12px, 2.5cqw, 36px) var(--nm-moon-glow);
+}
+.nm-sleigh-track {
+  position: absolute;
+  left: 0;
+  top: 30%;
+  width: min(44cqw, 440px);
+  will-change: transform;
+  animation: nm-sleigh-fly 30s linear -2s infinite;
+}
+.nm-backdrop--contained .nm-sleigh-track { top: 24%; animation-duration: 12s; animation-delay: -1s; }
+.nm-sleigh { display: block; width: 100%; height: auto; overflow: visible; }
+.nm-sleigh-body path,
+.nm-sleigh-body circle { fill: var(--nm-sleigh); }
+.nm-sleigh-body .nm-reindeer-line,
+.nm-sleigh-body .nm-reins {
+  fill: none;
+  stroke: var(--nm-sleigh);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.nm-sleigh-body .nm-reindeer-line { stroke-width: 2.6; }
+.nm-sleigh-body .nm-reins { stroke-width: 1.1; opacity: 0.75; }
+.nm-reindeer { animation: nm-gallop 0.5s ease-in-out var(--nm-delay, 0s) infinite alternate; }
+.nm-trail {
+  fill: var(--nm-trail);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nm-trail-twinkle 1.4s ease-in-out var(--nm-delay, 0s) infinite;
+}
+@keyframes nm-sleigh-fly {
+  0% { transform: translate3d(-105%, 10cqh, 0) rotate(-2deg); }
+  20% { transform: translate3d(calc(50cqw - 50%), 3cqh, 0) rotate(-5deg); }
+  40% { transform: translate3d(100cqw, -6cqh, 0) rotate(-8deg); }
+  40.01%, 100% { transform: translate3d(100cqw, -6cqh, 0) rotate(-8deg); visibility: hidden; }
+}
+@keyframes nm-gallop {
+  from { transform: translateY(1.5px) rotate(1.5deg); }
+  to { transform: translateY(-2.5px) rotate(-2deg); }
+}
+@keyframes nm-trail-twinkle {
+  0%, 100% { opacity: 0.25; scale: 0.6; }
+  50% { opacity: 1; scale: 1.1; }
+}
+@keyframes nm-stars-twinkle {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+.nm-roofs {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 26vh;
+  min-height: 150px;
+  overflow: visible;
+}
+.nm-backdrop--contained .nm-roofs { height: 42%; min-height: 0; }
+.nm-house { fill: var(--nm-house); }
+.nm-roof { fill: var(--nm-roof); }
+.nm-roofs-back .nm-house { fill: var(--nm-house-back); }
+.nm-roofs-back .nm-roof { fill: color-mix(in oklab, var(--nm-roof) 55%, var(--nm-house-back)); }
+.nm-roofs-back { opacity: 0.85; }
+.nm-roof-snow { fill: var(--nm-roof-snow); }
+.nm-roofs-ground { fill: var(--nm-ground); }
+.nm-window { fill: var(--nm-window); }
+.dark .nm-window { filter: drop-shadow(0 0 4px var(--nm-window)); }
+.nm-window-blink { animation: nm-window-blink 9s steps(1) var(--nm-delay, 0s) infinite; }
+.nm-smoke {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nm-smoke-rise 4.8s ease-out var(--nm-delay, 0s) infinite;
+}
+@keyframes nm-window-blink {
+  0%, 55% { opacity: 1; }
+  56%, 78% { opacity: 0.18; }
+  79%, 100% { opacity: 1; }
+}
+@keyframes nm-smoke-rise {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.5); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(10px, -42px) scale(2.2); }
+}
+
+/* Spinners */
+/* Gnome Village: a ball of yarn rolling */
+[data-theme="gnome-village"] .lucide-loader-circle.animate-spin {
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, transparent 82%, currentColor 85% 100%),
+    repeating-linear-gradient(50deg, currentColor 0 1.4px, transparent 1.4px 3.8px),
+    repeating-linear-gradient(-40deg, color-mix(in oklab, currentColor 50%, transparent) 0 1px, transparent 1px 4.6px);
+  animation: spin 1.6s linear infinite;
+}
+/* Sleigh Ride: a peppermint swirl */
+[data-theme="sleigh-ride"] .lucide-loader-circle.animate-spin {
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, currentColor 0 17%, transparent 20%),
+    repeating-conic-gradient(currentColor 0 30deg, color-mix(in oklab, currentColor 14%, transparent) 30deg 60deg);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  animation: spin 1.1s linear infinite;
+}
+
+/* Skeleton sweeps */
+[data-theme="gnome-village"] [data-slot="skeleton"] { --nm-sweep: var(--primary); }
+[data-theme="sleigh-ride"] [data-slot="skeleton"] { --nm-sweep: var(--accent); }
+
+/* Header lines */
+/* Gnome Village: a knitted stitch band, knitting along slowly */
+[data-theme="gnome-village"] .netily-admin-header::after {
+  bottom: -3px;
+  height: 6px;
+  background:
+    linear-gradient(135deg, transparent 55%, var(--primary) 55% 80%, transparent 80%) 0 0 / 8px 6px repeat-x,
+    linear-gradient(225deg, transparent 55%, var(--primary) 55% 80%, transparent 80%) 4px 0 / 8px 6px repeat-x;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  opacity: 0.75;
+  animation: nm-knit 4s linear infinite;
+}
+@keyframes nm-knit {
+  to { background-position: 16px 0, 20px 0; }
+}
+/* Sleigh Ride: a gold sparkle trail running along a red ribbon */
+[data-theme="sleigh-ride"] .netily-admin-header::after {
+  height: 3px;
+  background:
+    linear-gradient(90deg, transparent, color-mix(in oklab, var(--accent) 70%, transparent) 60%, white 96%, transparent) no-repeat,
+    linear-gradient(var(--primary), var(--primary)) no-repeat;
+  background-size: 24% 100%, 100% 1.5px;
+  background-position: -40% 0, 0 50%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  animation: nm-sleigh-trail 5.5s ease-in-out infinite;
+}
+@keyframes nm-sleigh-trail {
+  0% { background-position: -40% 0, 0 50%; }
+  70%, 100% { background-position: 140% 0, 0 50%; }
+}
+
+/* Reduced motion: a still, readable picture */
+@media (prefers-reduced-motion: reduce) {
+  .nm-gnome-peek { transform: translateY(0); }
+  .nm-heart, .nm-smoke { display: none; }
+  .nm-sleigh-track { transform: translate3d(calc(50cqw - 50%), 3cqh, 0) rotate(-5deg); }
+  .nm-trail { opacity: 0.7; }
 }
