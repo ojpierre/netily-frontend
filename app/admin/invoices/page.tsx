@@ -83,6 +83,7 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "sonner"
 import { adminApi } from "@/lib/admin-api"
+import { InvoicePaper } from "@/components/billing/invoice-paper"
 
 // ============================================================
 // FIX 1: Dynamic API_BASE derived from adminApi's baseUrl logic
@@ -141,21 +142,27 @@ const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString('en-KE', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
+/*
+ * Status badges: tinted background + dark text in light mode, translucent tint + light
+ * text in dark mode. Every pair clears WCAG AA (4.5:1) for 12px text.
+ */
 const getStatusBadge = (status: string) => {
   const s = (status || '').toUpperCase()
   const config: Record<string, any> = {
-    PAID: { className: "bg-success/15 text-green-800", icon: <CheckCircle className="h-3 w-3" /> },
-    ISSUED: { className: "bg-primary/15 text-primary", icon: <Send className="h-3 w-3" /> },
-    PENDING: { className: "bg-warning/15 text-yellow-800", icon: <Clock className="h-3 w-3" /> },
-    OVERDUE: { className: "bg-destructive/15 text-red-800", icon: <AlertTriangle className="h-3 w-3" /> },
-    DRAFT: { className: "bg-gray-100 text-gray-800", icon: <FileText className="h-3 w-3" /> },
-    CANCELLED: { className: "bg-gray-100 text-gray-500", icon: <XCircle className="h-3 w-3" /> },
-    PARTIAL: { className: "bg-warning/15 text-orange-800", icon: <DollarSign className="h-3 w-3" /> },
+    PAID: { label: 'Paid', className: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200", icon: <CheckCircle className="h-3 w-3" /> },
+    ISSUED: { label: 'Issued', className: "bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-200", icon: <Send className="h-3 w-3" /> },
+    SENT: { label: 'Sent', className: "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200", icon: <Send className="h-3 w-3" /> },
+    PENDING: { label: 'Pending', className: "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200", icon: <Clock className="h-3 w-3" /> },
+    OVERDUE: { label: 'Overdue', className: "bg-red-100 text-red-800 dark:bg-red-500/20 dark:text-red-200", icon: <AlertTriangle className="h-3 w-3" /> },
+    DRAFT: { label: 'Draft', className: "bg-slate-100 text-slate-700 dark:bg-slate-500/20 dark:text-slate-200", icon: <FileText className="h-3 w-3" /> },
+    CANCELLED: { label: 'Cancelled', className: "bg-slate-100 text-slate-600 dark:bg-slate-500/20 dark:text-slate-300", icon: <XCircle className="h-3 w-3" /> },
+    VOIDED: { label: 'Voided', className: "bg-slate-100 text-slate-600 dark:bg-slate-500/20 dark:text-slate-300", icon: <XCircle className="h-3 w-3" /> },
+    PARTIAL: { label: 'Part paid', className: "bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200", icon: <DollarSign className="h-3 w-3" /> },
   }
   const c = config[s] || config.DRAFT
   return (
-    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${c.className}`}>
-      {c.icon}{s.toLowerCase()}
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${c.className}`}>
+      {c.icon}{c.label}
     </span>
   )
 }
@@ -326,112 +333,20 @@ function LineItemsEditor({ items, onChange }: {
 }
 
 // ── Invoice Preview Modal ─────────────────────────────────────────────
+// Renders the shared "paper" (fixed light palette, WCAG AA) so the preview is readable
+// in dark mode and every dashboard theme, and matches the PDF.
 function InvoicePreviewModal({ invoice, open, onClose, companyName }: {
   invoice: any; open: boolean; onClose: () => void; companyName: string
 }) {
   if (!invoice) return null
-  const total = parseFloat(invoice.total_amount || '0')
-  const paid = parseFloat(invoice.amount_paid || '0')
-  const balance = total - paid
-
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Invoice Preview</DialogTitle>
+          <DialogDescription>This is how the invoice looks to your customer and in the PDF.</DialogDescription>
         </DialogHeader>
-        <div className="bg-white p-6 border rounded-lg space-y-6 font-sans text-sm">
-          {/* Header */}
-          <div className="flex justify-between items-start">
-            <div>
-              <h2 className="text-xl font-bold text-gray-900">{companyName}</h2>
-              <p className="text-primary font-semibold text-lg mt-1">INVOICE</p>
-            </div>
-            <div className="text-right space-y-1">
-              <div><span className="font-medium">Invoice #:</span> {invoice.invoice_number || invoice.id}</div>
-              <div><span className="font-medium">Date:</span> {formatDate(invoice.billing_date || invoice.created_at)}</div>
-              <div><span className="font-medium">Due:</span> {formatDate(invoice.due_date)}</div>
-              <div className="mt-1">{getStatusBadge(invoice.status)}</div>
-            </div>
-          </div>
-
-          <Separator />
-
-          {/* Bill To */}
-          <div>
-            <p className="font-semibold text-gray-700 mb-1">Bill To:</p>
-            <p className="font-medium">{invoice.customer_name || invoice.customer?.user?.full_name || '—'}</p>
-          </div>
-
-          <Separator />
-
-          {/* Items */}
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-primary text-white">
-                <th className="text-left py-2 px-3 rounded-tl">Description</th>
-                <th className="text-center py-2 px-3">Qty</th>
-                <th className="text-right py-2 px-3">Unit Price</th>
-                <th className="text-right py-2 px-3 rounded-tr">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(invoice.items || []).map((item: any, i: number) => (
-                <tr key={i} className={i % 2 === 0 ? 'bg-gray-50' : 'bg-white'}>
-                  <td className="py-2 px-3">{item.description}</td>
-                  <td className="py-2 px-3 text-center">{item.quantity}</td>
-                  <td className="py-2 px-3 text-right">{formatCurrency(item.unit_price)}</td>
-                  <td className="py-2 px-3 text-right">{formatCurrency(item.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {/* Totals */}
-          <div className="flex justify-end">
-            <div className="w-64 space-y-1">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Subtotal</span>
-                <span>{formatCurrency(invoice.subtotal || invoice.total_amount || 0)}</span>
-              </div>
-              {invoice.tax_amount && parseFloat(invoice.tax_amount) > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Tax</span>
-                  <span>{formatCurrency(invoice.tax_amount)}</span>
-                </div>
-              )}
-              {invoice.discount_amount && parseFloat(invoice.discount_amount) > 0 && (
-                <div className="flex justify-between text-success">
-                  <span>Discount</span>
-                  <span>-{formatCurrency(invoice.discount_amount)}</span>
-                </div>
-              )}
-              <Separator />
-              <div className="flex justify-between font-bold text-base">
-                <span>Total</span>
-                <span>{formatCurrency(total)}</span>
-              </div>
-              {paid > 0 && (
-                <>
-                  <div className="flex justify-between text-success">
-                    <span>Paid</span>
-                    <span>{formatCurrency(paid)}</span>
-                  </div>
-                  <div className="flex justify-between font-semibold">
-                    <span>Balance Due</span>
-                    <span>{formatCurrency(balance)}</span>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          {invoice.notes && (
-            <div className="text-xs text-gray-500 border-t pt-3">
-              <span className="font-medium">Notes: </span>{invoice.notes}
-            </div>
-          )}
-        </div>
+        <InvoicePaper invoice={invoice} branding={{ name: companyName }} currency="KES" />
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Close</Button>
         </DialogFooter>
@@ -764,20 +679,20 @@ export default function InvoiceManagementPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Collected</CardTitle>
-            <TrendingUp className="h-4 w-4 text-success" />
+            <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-success">{formatCurrency(localStats.total_paid ?? 0)}</div>
+            <div className="text-2xl font-bold text-foreground">{formatCurrency(localStats.total_paid ?? 0)}</div>
             <p className="text-xs text-muted-foreground">{localStats.paid_count ?? 0} paid</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Pending</CardTitle>
-            <Clock className="h-4 w-4 text-warning" />
+            <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-warning">{formatCurrency(localStats.total_pending ?? 0)}</div>
+            <div className="text-2xl font-bold text-foreground">{formatCurrency(localStats.total_pending ?? 0)}</div>
             <p className="text-xs text-muted-foreground">{localStats.pending_count ?? 0} awaiting</p>
           </CardContent>
         </Card>
@@ -787,7 +702,7 @@ export default function InvoiceManagementPage() {
             <AlertTriangle className="h-4 w-4 text-destructive" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-destructive">{formatCurrency(localStats.total_overdue ?? 0)}</div>
+            <div className="text-2xl font-bold text-foreground">{formatCurrency(localStats.total_overdue ?? 0)}</div>
             <p className="text-xs text-muted-foreground">{localStats.overdue_count ?? 0} overdue</p>
           </CardContent>
         </Card>

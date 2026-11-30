@@ -53,6 +53,7 @@ import { adminApi } from "@/lib/admin-api"
 import { APPEARANCE_FONTS, type AppearanceFont } from "@/lib/appearance-fonts"
 import { SignaturePortalPreview, SIGNATURE_TEMPLATE_IDS } from "./signature-portal-preview"
 import { LivePortalFrame } from "./live-portal-frame"
+import { cn } from "@/lib/utils"
 
 // ==========================================
 // TEMPLATE DEFINITIONS
@@ -362,6 +363,33 @@ const TEMPLATES: TemplateOption[] = [
   },
 ]
 
+// Themes grouped by how they lay out plans, so similar ones sit together
+const CARD_GROUPS: { label: string; ids: number[] }[] = [
+  { label: "Light", ids: [1, 4, 6, 9, 10, 12, 13] },
+  { label: "Dark", ids: [2, 8, 11, 16, 17] },
+  { label: "Bold", ids: [3, 5, 7, 14, 15] },
+]
+const OWN_LAYOUT_IDS = [18, 19, 20, 21, 22]
+const CHRISTMAS_IDS = [23, 24]
+type ThemeGroup = "cards" | "own" | "christmas"
+
+const THEME_GROUPS: { value: ThemeGroup; label: string; short: string; count: number; hint: string }[] = [
+  { value: "cards", label: "Card themes", short: "Cards", count: CARD_GROUPS.reduce((n, g) => n + g.ids.length, 0), hint: "Plans as cards. Works with the Grid or List layout below." },
+  { value: "own", label: "Own layouts", short: "Layouts", count: OWN_LAYOUT_IDS.length, hint: "Each one presents plans its own way (bubbles, tickets, chat, vending…)." },
+  { value: "christmas", label: "Christmas", short: "Xmas", count: CHRISTMAS_IDS.length, hint: "Festive themes for the holidays. Switch back to your usual theme after Christmas." },
+]
+
+const groupOf = (id: number): ThemeGroup =>
+  CHRISTMAS_IDS.includes(id) ? "christmas" : OWN_LAYOUT_IDS.includes(id) ? "own" : "cards"
+
+const tplById = (id: number) => TEMPLATES.find((t) => t.id === id) || TEMPLATES[0]
+
+/** Encode the base id with the plan layout (+100 list, +200 grid). Own-layout themes ignore it. */
+function encodeTemplate(id: number, layout: "grid" | "list" | "default") {
+  if (SIGNATURE_TEMPLATE_IDS.includes(id)) return id
+  return layout === "list" ? id + 100 : layout === "grid" ? id + 200 : id
+}
+
 // ==========================================
 // PROPS
 // ==========================================
@@ -393,6 +421,7 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
   // Bubbles, Spotlight, Boarding Pass, Chat and Vending have their own plan layout
   const isSignature = SIGNATURE_TEMPLATE_IDS.includes(templateId)
   const [portalFont, setPortalFont] = useState<AppearanceFont>("outfit")
+  const [themeGroup, setThemeGroup] = useState<ThemeGroup>("cards")
 
   // UI state
   const [loading, setLoading] = useState(true)
@@ -444,6 +473,7 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
       setAnnouncementText(values.announcement_text)
       setHidePlanSpeed(values.hide_plan_speed)
       setPortalFont(values.portal_font)
+      setThemeGroup(groupOf(baseTemplateId))
       
       // Fix logo URL resolution - handle relative paths from backend
       const rawLogo = (router as any).logo || ""
@@ -661,76 +691,85 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
       <div className="grid gap-6 lg:grid-cols-2">
         {/* ───────────── LEFT COLUMN: Settings ───────────── */}
         <div className="space-y-6">
-          {/* Template Selector */}
+          {/* Theme picker: grouped by layout, compact tiles */}
           <Card>
-            <CardHeader>
+            <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2">
                 <Palette className="w-5 h-5" />
-                Portal Template
+                Portal Theme
               </CardTitle>
-              <CardDescription>
-                Choose a visual theme for the captive portal login page
-              </CardDescription>
+              <CardDescription>Choose how the WiFi login page looks for this router</CardDescription>
             </CardHeader>
-            <CardContent>
-              {/* Template grid with scrollable container */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[420px] overflow-y-auto pr-1 -mr-1 scroll-smooth">
-                {TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    onClick={() => setTemplateId(tpl.id)}
-                    className={`relative rounded-xl border-2 p-0 overflow-hidden transition-all ${
-                      templateId === tpl.id
-                        ? "border-primary ring-2 ring-primary/20 shadow-lg"
-                        : "border-border hover:border-muted-foreground/30"
-                    }`}
-                  >
-                    {/* Mini Preview */}
-                    {SIGNATURE_TEMPLATE_IDS.includes(tpl.id) || tpl.id === 24 ? (
-                      <SignatureThumb id={tpl.id} />
-                    ) : (
-                    <div className={`${tpl.preview.bg} p-3 aspect-[4/3] flex flex-col items-center justify-center gap-1.5`}>
-                      <div className={`${tpl.preview.card} rounded-lg shadow-sm w-full p-2`}>
-                        <div className={`${tpl.preview.accent} h-1.5 rounded-full w-3/4 mx-auto mb-1`} />
-                        <div className={`${tpl.preview.accent} h-1 rounded-full w-1/2 mx-auto opacity-40`} />
-                        <div className="mt-1.5 space-y-0.5">
-                          <div className="h-2.5 rounded bg-muted w-full" />
-                          <div className="h-2.5 rounded bg-muted w-full" />
-                        </div>
-                        <div className={`${tpl.preview.accent} h-3 rounded mt-1.5 w-full`} />
-                      </div>
-                    </div>
+            <CardContent className="space-y-4">
+              {/* What's chosen */}
+              <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/40 p-2.5">
+                <div className="w-14 shrink-0 overflow-hidden rounded-md border border-border">
+                  <ThemeThumb tpl={selectedTemplate} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Selected theme</p>
+                  <p className="truncate text-sm font-semibold">
+                    {selectedTemplate.name}
+                    {!isSignature && (
+                      <span className="font-normal text-muted-foreground"> · {planLayout === "default" ? "default plans" : `${planLayout} plans`}</span>
                     )}
-                    {/* Label */}
-                    <div className="p-2 text-center">
-                      <div className="flex items-center justify-center gap-1.5">
-                        {templateId === tpl.id && <CheckCircle2 className="w-3.5 h-3.5 text-primary" />}
-                        <span className="text-xs font-medium">{tpl.name}</span>
-                        {(tpl.id === 23 || tpl.id === 24) && (
-                          <span className="rounded-full bg-[#a5162f] px-1.5 py-px text-[9px] font-semibold text-white">Xmas</span>
-                        )}
-                      </div>
-                    </div>
+                  </p>
+                </div>
+                <Button variant="ghost" size="sm" asChild className="shrink-0">
+                  <a href={`/hotspot/${routerId}?preview_template=${encodeTemplate(templateId, planLayout)}`} target="_blank" rel="noopener noreferrer" aria-label={`Preview ${selectedTemplate.name} on your live portal`}>
+                    <ExternalLink className="h-4 w-4" />
+                    <span className="ml-1.5 hidden sm:inline">Live</span>
+                  </a>
+                </Button>
+              </div>
+
+              {/* Group switcher */}
+              <div role="tablist" aria-label="Theme groups" className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-muted/50 p-1">
+                {THEME_GROUPS.map((g) => (
+                  <button
+                    key={g.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={themeGroup === g.value}
+                    onClick={() => setThemeGroup(g.value)}
+                    className={cn(
+                      "flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      themeGroup === g.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {g.value === "christmas" && <Gift className="h-3.5 w-3.5" aria-hidden="true" />}
+                    <span className="sm:hidden">{g.short}</span>
+                    <span className="hidden sm:inline">{g.label}</span>
+                    <span className="rounded-full bg-muted px-1.5 text-[10px] tabular-nums text-muted-foreground">{g.count}</span>
                   </button>
                 ))}
               </div>
-              {/* Scroll hint - shows when there are more templates than visible */}
-              {TEMPLATES.length > 6 && (
-                <p className="text-[11px] text-muted-foreground text-center mt-2 flex items-center justify-center gap-1">
-                  <ChevronDown className="w-3 h-3" />
-                  Scroll for more themes ({TEMPLATES.length} total)
-                </p>
+              <p className="text-xs text-muted-foreground">{THEME_GROUPS.find((g) => g.value === themeGroup)?.hint}</p>
+
+              {themeGroup === "cards" ? (
+                <div className="space-y-3">
+                  {CARD_GROUPS.map((g) => (
+                    <div key={g.label}>
+                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{g.label}</p>
+                      <div role="radiogroup" aria-label={`${g.label} card themes`} className="grid grid-cols-3 gap-2 sm:grid-cols-5 2xl:grid-cols-6">
+                        {g.ids.map((id) => (
+                          <ThemeTile key={id} tpl={tplById(id)} selected={templateId === id} onSelect={() => setTemplateId(id)} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div role="radiogroup" aria-label={themeGroup === "own" ? "Themes with their own layout" : "Christmas themes"} className="grid grid-cols-3 gap-2 sm:grid-cols-5 2xl:grid-cols-6">
+                  {(themeGroup === "own" ? OWN_LAYOUT_IDS : CHRISTMAS_IDS).map((id) => (
+                    <ThemeTile key={id} tpl={tplById(id)} selected={templateId === id} onSelect={() => setTemplateId(id)} />
+                  ))}
+                </div>
               )}
-              <p className="text-xs text-muted-foreground mt-3">
-                {selectedTemplate.description}
+
+              <p className="border-t border-border pt-3 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{selectedTemplate.name}:</span> {selectedTemplate.description}
               </p>
-              {/* Opens the real portal for this router in the chosen theme; nothing is saved */}
-              <Button variant="outline" size="sm" className="mt-3 w-full" asChild>
-                <a href={`/hotspot/${routerId}?preview_template=${templateId}`} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink className="mr-2 h-4 w-4" />
-                  Preview {selectedTemplate.name} on your live portal
-                </a>
-              </Button>
             </CardContent>
           </Card>
 
@@ -1074,6 +1113,48 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
 // ==========================================
 // PORTAL PREVIEW COMPONENT
 // ==========================================
+
+/** Small preview drawing of a theme (signature drawing or a mini card). */
+function ThemeThumb({ tpl }: { tpl: TemplateOption }) {
+  if (SIGNATURE_TEMPLATE_IDS.includes(tpl.id) || tpl.id === 24) return <SignatureThumb id={tpl.id} />
+  return (
+    <div className={`${tpl.preview.bg} flex aspect-[4/3] items-center justify-center p-2`}>
+      <div className={`${tpl.preview.card} w-full rounded-md p-1.5 shadow-sm`}>
+        <div className={`${tpl.preview.accent} mx-auto mb-1 h-1 w-3/4 rounded-full`} />
+        <div className="space-y-0.5">
+          <div className="h-1.5 w-full rounded bg-muted" />
+          <div className="h-1.5 w-full rounded bg-muted" />
+        </div>
+        <div className={`${tpl.preview.accent} mt-1 h-2 w-full rounded`} />
+      </div>
+    </div>
+  )
+}
+
+/** Compact, selectable theme tile used by the grouped picker. */
+function ThemeTile({ tpl, selected, onSelect }: { tpl: TemplateOption; selected: boolean; onSelect: () => void }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      title={tpl.description}
+      onClick={onSelect}
+      className={cn(
+        "group relative overflow-hidden rounded-lg border-2 text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        selected ? "border-primary shadow-md" : "border-border hover:border-muted-foreground/40",
+      )}
+    >
+      <ThemeThumb tpl={tpl} />
+      {selected && (
+        <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow">
+          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+        </span>
+      )}
+      <span className="block truncate px-1.5 py-1 text-[11px] font-medium">{tpl.name}</span>
+    </button>
+  )
+}
 
 function PortalPreview({
   templateId,

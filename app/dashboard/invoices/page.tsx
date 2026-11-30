@@ -113,7 +113,7 @@ export default function InvoicesPage() {
   const loadInvoices = async () => {
     try {
       const response = await customerApi.getInvoices()
-      setInvoices(response.results || [])
+      setInvoices((response.results || []) as unknown as typeof mockInvoices)
       setUseMockData(false)
     } catch (error) {
       console.log("API failed, using mock data")

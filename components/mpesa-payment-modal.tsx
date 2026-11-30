@@ -24,6 +24,8 @@ interface MpesaPaymentModalProps {
   planName: string
   amount: string
   billingPeriod?: string
+  /** Pay a specific invoice: the payment is linked to it and settles it on success. */
+  invoiceId?: number
   onSuccess?: () => void
 }
 
@@ -36,6 +38,7 @@ export function MpesaPaymentModal({
   planName,
   amount,
   billingPeriod = "monthly",
+  invoiceId,
   onSuccess,
 }: MpesaPaymentModalProps) {
   const { locale, ready } = useCustomerPaymentLocale()
@@ -134,6 +137,7 @@ export function MpesaPaymentModal({
         phone_number: formattedPhone,
         // Always send the ORIGINAL amount; backend applies the discount.
         amount: baseAmount,
+        ...(invoiceId ? { invoice_id: invoiceId } : {}),
         ...(rewardId ? { reward_id: rewardId } : {}),
       })
 
