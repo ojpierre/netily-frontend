@@ -77,15 +77,19 @@ export default function CustomerLoginPage() {
         return
       }
       const { phone: rawPhone, suffix } = splitAccount(identifier)
-      const phoneNumber =
-        (locale.country === "UG" ? normalizePaymentPhone(rawPhone, locale) : normalizeLocalPhone(rawPhone)) + suffix
+      const basePhone =
+        locale.country === "UG" ? normalizePaymentPhone(rawPhone, locale) : normalizeLocalPhone(rawPhone)
+      const phoneNumber = basePhone + suffix
       if (!isValidPhone(rawPhone)) {
         setError("Enter a valid phone number or account number.")
         setIsLoading(false)
         return
       }
 
-      const response = await customerApi.login(phoneNumber, password.trim())
+      // Expired-redirect flow: password is the phone number (without child suffix),
+      // so the user only types their phone number.
+      const loginPassword = expiredNotice ? basePhone : password.trim()
+      const response = await customerApi.login(phoneNumber, loginPassword)
 
       if (response.access) {
         const storage = rememberMe ? localStorage : sessionStorage
@@ -150,7 +154,7 @@ export default function CustomerLoginPage() {
                 <AlertDescription>
                   Your subscription has expired. Sign in to renew and restore your internet instantly.
                   <span className="block mt-1 font-medium">
-                    Use your phone number as both username and password.
+                    Just enter your phone number to continue.
                   </span>
                 </AlertDescription>
               </Alert>
@@ -163,14 +167,16 @@ export default function CustomerLoginPage() {
               </Alert>
             )}
 
-            <div className="flex items-start gap-2.5 rounded-lg border border-primary/20 bg-primary/[0.07] px-3.5 py-3 text-[13px] leading-relaxed text-foreground">
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              <p>
-                <span className="font-semibold">First time here?</span> Your{" "}
-                <span className="font-semibold">username and password are both your phone number</span>{" "}
-                (e.g. <span className="font-mono">0712345678</span>).
-              </p>
-            </div>
+            {!expiredNotice && (
+              <div className="flex items-start gap-2.5 rounded-lg border border-primary/20 bg-primary/[0.07] px-3.5 py-3 text-[13px] leading-relaxed text-foreground">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <p>
+                  <span className="font-semibold">First time here?</span> Your{" "}
+                  <span className="font-semibold">username and password are both your phone number</span>{" "}
+                  (e.g. <span className="font-mono">0712345678</span>).
+                </p>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="identifier" className="text-foreground text-sm font-medium">
@@ -193,26 +199,28 @@ export default function CustomerLoginPage() {
               </p>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="password" className="text-foreground text-sm font-medium">
-                Password
-              </Label>
-              <Input
-                id="password"
-                type="password"
-                inputMode="numeric"
-                autoComplete="current-password"
-                placeholder="Enter your phone number again"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={isLoading}
-                required
-                className={inputClass}
-              />
-              <p className="text-xs text-muted-foreground">
-                Your password is the same phone number.
-              </p>
-            </div>
+            {!expiredNotice && (
+              <div className="space-y-1.5">
+                <Label htmlFor="password" className="text-foreground text-sm font-medium">
+                  Password
+                </Label>
+                <Input
+                  id="password"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="current-password"
+                  placeholder="Enter your phone number again"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={isLoading}
+                  required
+                  className={inputClass}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Your password is the same phone number.
+                </p>
+              </div>
+            )}
 
             <div className="flex items-center space-x-2">
               <Checkbox
@@ -230,7 +238,12 @@ export default function CustomerLoginPage() {
             <Button
               type="submit"
               className="w-full h-11 rounded-lg font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm shadow-primary/20 transition-colors duration-200"
-              disabled={isLoading || !ready || !isValidPhone(splitAccount(identifier).phone) || !password.trim()}
+              disabled={
+                isLoading ||
+                !ready ||
+                !isValidPhone(splitAccount(identifier).phone) ||
+                (!expiredNotice && !password.trim())
+              }
             >
               {isLoading ? (
                 <>
