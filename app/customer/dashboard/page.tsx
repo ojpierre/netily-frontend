@@ -248,24 +248,37 @@ export default function CustomerDashboardPage() {
 
         {/* Pending Invoices */}
         {data.pending_invoices && data.pending_invoices.length > 0 && (
-          <Card className="p-5 bg-destructive/10 dark:bg-red-950/30 border-destructive/20 dark:border-destructive/20">
-            <div className="flex items-start gap-4">
-              <div className="w-10 h-10 bg-destructive/15 dark:bg-red-950 rounded-lg flex items-center justify-center flex-shrink-0">
-                <FileText className="w-5 h-5 text-destructive dark:text-destructive" />
-              </div>
-              <div className="flex-1">
-                <h3 className="font-semibold text-red-900 dark:text-destructive/80">
-                  {data.pending_invoices.length} Unpaid Invoice{data.pending_invoices.length > 1 ? "s" : ""}
-                </h3>
-                <p className="text-sm text-red-800 dark:text-destructive mb-3">
-                  Pay your outstanding invoices to avoid service interruption.
-                </p>
-                <Button size="sm" variant="destructive" onClick={() => setShowPaymentModal(true)}>
-                  Pay Now
-                </Button>
-              </div>
-            </div>
-          </Card>
+          (() => {
+            const invoices = data.pending_invoices
+            const total = invoices.reduce((s, i) => s + Number(i.amount || 0), 0)
+            const overdue = invoices.some((i) => i.status === "overdue")
+            const first = invoices[0]
+            return (
+              <Card
+                className={`p-5 border-l-4 ${overdue ? "border-l-destructive" : "border-l-primary"}`}
+                role="status"
+              >
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${overdue ? "bg-destructive/15" : "bg-primary/10"}`}>
+                    <FileText className={`w-5 h-5 ${overdue ? "text-destructive" : "text-primary"}`} aria-hidden="true" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h3 className="font-semibold text-foreground">
+                      {overdue ? "You have an overdue invoice" : `${invoices.length} unpaid invoice${invoices.length > 1 ? "s" : ""}`}
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      {formatPaymentAmount(total, locale.currency)} due
+                      {first?.due_date ? ` · ${overdue ? "was due" : "next due"} ${new Date(first.due_date).toLocaleDateString("en-KE", { day: "numeric", month: "short" })}` : ""}
+                      . Pay to stay connected.
+                    </p>
+                  </div>
+                  <Button asChild size="sm" variant={overdue ? "destructive" : "default"} className="shrink-0">
+                    <Link href={first ? `/customer/invoices?invoice=${first.id}` : "/customer/invoices"}>View &amp; pay</Link>
+                  </Button>
+                </div>
+              </Card>
+            )
+          })()
         )}
 
         {/* Quick Actions & Plan Details */}

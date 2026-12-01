@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { customerApi } from "@/lib/customer-api"
 import { PortalThemeProvider, usePortalTheme } from "@/components/customer-portal/portal-theme-provider"
+import { NotificationBell } from "@/components/customer-portal/notification-bell"
 
 const navItems = [
   { name: "Dashboard", href: "/customer/dashboard", icon: LayoutDashboard },
@@ -131,6 +132,7 @@ function CustomerPortalShell({
             </Link>
           </div>
           <div className="flex items-center gap-1 shrink-0">
+            <NotificationBell className={headerIconButton} />
             {!forcedMode && <ThemeToggle className={headerIconButton} />}
             <Button
               variant="ghost"
@@ -226,8 +228,12 @@ function CustomerPortalShell({
 
         {/* Sidebar Footer */}
         <div className="border-t border-sidebar-border p-3 space-y-1 shrink-0">
-          <div className={`flex items-center ${sidebarCollapsed ? "justify-center" : "justify-between"}`}>
-            {!forcedMode && <ThemeToggle />}
+          <div className={`flex items-center ${sidebarCollapsed ? "flex-col justify-center gap-1" : "justify-between"}`}>
+            <div className={`hidden lg:flex items-center gap-1 ${sidebarCollapsed ? "flex-col" : ""}`}>
+              <NotificationBell side="right" className="text-sidebar-foreground hover:text-foreground" />
+              {!forcedMode && <ThemeToggle />}
+            </div>
+            {!forcedMode && <span className="lg:hidden"><ThemeToggle /></span>}
             <Button
               variant="ghost"
               size="icon"

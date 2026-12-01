@@ -72,6 +72,7 @@ import { COLOR_THEMES, useColorTheme, type ColorTheme } from "@/components/theme
 import { ChristmasThemesCard, MotionThemesCard } from "@/components/settings/motion-themes-card"
 import { HotspotPruneSettingsCard } from "@/components/settings/hotspot-prune-settings"
 import { PaymentMethodPinSettingsCard } from "@/components/settings/payment-method-pin-settings"
+import { NotificationContactsCard } from "@/components/settings/notification-contacts-card"
 import { useAdminAuth } from "@/app/admin/admin-auth-context"
 import { canDo } from "@/lib/rbac"
 import {
@@ -1899,6 +1900,7 @@ export default function SettingsPage() {
 
         {/* System Notifications Tab */}
         <TabsContent value="system-notifications" className="space-y-6">
+          <NotificationContactsCard />
           {!smsGatewayConfigured && (
             <Alert className="border-warning/20 bg-warning/10">
               <AlertCircle className="h-4 w-4 text-warning" />

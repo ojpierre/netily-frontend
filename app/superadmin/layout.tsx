@@ -111,6 +111,7 @@ const navSections: NavSection[] = [
       { name: "Retention Studio", href: "/superadmin/retention", icon: HeartHandshake },
       { name: "Leads", href: "/superadmin/leads", icon: UserPlus },
       { name: "Referrals", href: "/superadmin/referrals", icon: Gift },
+      { name: "Wrapped 2026", href: "/superadmin/wrapped", icon: Gift },
       { name: "Shop", href: "/superadmin/shop", icon: ShoppingBag },
       { name: "Academy", href: "/superadmin/academy", icon: GraduationCap },
     ],
@@ -160,7 +161,7 @@ function SuperAdminLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || ""
   const { user, logout, loading } = useSuperAdminAuth()
 
-  const isPublicPage = pathname === "/superadmin/login"
+  const isPublicPage = pathname === "/superadmin/login" || pathname.startsWith("/superadmin/wrapped")
 
   useEffect(() => {
     setMounted(true)

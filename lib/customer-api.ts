@@ -24,6 +24,75 @@ import type {
 } from './types'
 
 // ==========================================
+// PORTAL INVOICES & NOTIFICATIONS
+// ==========================================
+
+export type PortalInvoiceStatus = 'ISSUED' | 'SENT' | 'PARTIAL' | 'OVERDUE' | 'PAID' | 'VOIDED' | 'WRITTEN_OFF'
+
+export interface PortalInvoice {
+  id: number
+  invoice_number: string
+  status: PortalInvoiceStatus
+  billing_date: string
+  due_date: string | null
+  service_period_start: string | null
+  service_period_end: string | null
+  plan_name: string
+  total_amount: string
+  amount_paid: string
+  balance: string
+  is_overdue: boolean
+  overdue_days: number
+  paid_at: string | null
+  /** Issued and not opened yet. */
+  is_new: boolean
+  is_payable: boolean
+}
+
+export interface PortalInvoiceDetail extends PortalInvoice {
+  subtotal: string
+  tax_amount: string
+  discount_amount: string
+  notes: string
+  items: Array<{
+    description: string
+    quantity: number
+    unit_price: string
+    total: string
+    service_period_start: string | null
+    service_period_end: string | null
+  }>
+  payments: Array<{ amount: string; date: string; reference: string; method: string }>
+  pay_instructions: Array<{ label: string; value: string }>
+}
+
+export interface PortalInvoiceList {
+  count: number
+  total_pages: number
+  current_page: number
+  results: PortalInvoice[]
+  summary: {
+    outstanding: string
+    open_count: number
+    overdue_count: number
+    paid_total: string
+    next_due: { id: number; invoice_number: string; due_date: string | null; balance: string; status: PortalInvoiceStatus } | null
+  }
+}
+
+export interface PortalNotification {
+  id: number
+  title: string
+  message: string
+  kind: string
+  tone: 'info' | 'success' | 'danger'
+  url: string
+  invoice_id: number | null
+  is_read: boolean
+  created_at: string
+}
+
+// ==========================================
 // CONFIGURATION
 // ==========================================
 
@@ -352,17 +421,56 @@ class CustomerApiService {
   // ------------------------------------------
 
   /**
-   * Get customer invoices
+   * Invoice history with a summary of what is owed.
+   * `status`: "open" | "paid" | "overdue" (omit for all).
    */
-  async getInvoices(page: number = 1): Promise<{ results: Invoice[]; count: number }> {
-    return this.request(`/self-service/invoices/?page=${page}`)
+  async getInvoices(page: number = 1, status?: "open" | "paid" | "overdue"): Promise<PortalInvoiceList> {
+    const q = new URLSearchParams({ page: String(page) })
+    if (status) q.set("status", status)
+    return this.request(`/self-service/invoices/?${q}`)
   }
 
   /**
-   * Get invoice details
+   * One invoice with items, payments and how-to-pay lines. Opening it marks it viewed.
    */
-  async getInvoice(id: number): Promise<Invoice> {
-    return this.request<Invoice>(`/self-service/invoices/${id}/`)
+  async getInvoice(id: number): Promise<PortalInvoiceDetail> {
+    return this.request<PortalInvoiceDetail>(`/self-service/invoices/${id}/`)
+  }
+
+  /** Download the branded invoice PDF. */
+  async downloadInvoicePdf(id: number, invoiceNumber?: string): Promise<void> {
+    const response = await fetch(`${this.baseUrl}/self-service/invoices/${id}/pdf/`, {
+      headers: { Authorization: (this.getAuthHeaders() as Record<string, string>).Authorization || '' },
+      credentials: 'include',
+    })
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({} as any))
+      throw new Error(err.error || err.detail || 'Could not download the PDF')
+    }
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `invoice-${invoiceNumber || id}.pdf`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  // ------------------------------------------
+  // PORTAL NOTIFICATIONS - AUTHENTICATED
+  // ------------------------------------------
+
+  async getNotifications(): Promise<{ unread_count: number; results: PortalNotification[] }> {
+    return this.request('/self-service/notifications/')
+  }
+
+  async markNotificationsRead(ids: number[] | 'all'): Promise<{ updated: number }> {
+    return this.request('/self-service/notifications/read/', {
+      method: 'POST',
+      body: JSON.stringify(ids === 'all' ? { all: true } : { ids }),
+    })
   }
 
   // ------------------------------------------

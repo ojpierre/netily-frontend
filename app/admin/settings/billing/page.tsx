@@ -19,6 +19,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { adminApi } from "@/lib/admin-api"
+import { NotificationContactsCard } from "@/components/settings/notification-contacts-card"
 import type { NetilyPlan, CompanySubscription, UsageStats as ApiUsageStats, Invoice, BillingCycleBreakdown } from "@/lib/types"
 
 const kes = (amount: number | string) => 
@@ -667,6 +668,8 @@ ${inv.items?.length ? inv.items.map((item: any) => `<tr><td>${item.description}<
                 </div>
               </DialogContent>
             </Dialog>
+
+            <NotificationContactsCard />
             </>
           ) : (
             <div className="py-20 text-center border-2 border-dashed rounded-xl">

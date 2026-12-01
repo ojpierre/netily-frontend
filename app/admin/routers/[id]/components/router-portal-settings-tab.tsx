@@ -53,6 +53,13 @@ import { adminApi } from "@/lib/admin-api"
 import { APPEARANCE_FONTS, type AppearanceFont } from "@/lib/appearance-fonts"
 import { SignaturePortalPreview, SIGNATURE_TEMPLATE_IDS } from "./signature-portal-preview"
 import { LivePortalFrame } from "./live-portal-frame"
+import {
+  HolidaySchedulePicker,
+  defaultHolidayWindow,
+  holidayWindowState,
+  type HolidayWindow,
+} from "@/components/settings/holiday-schedule-picker"
+import { formatRange, type SeasonalPresetId } from "@/lib/seasonal-schedule"
 import { cn } from "@/lib/utils"
 
 // ==========================================
@@ -376,7 +383,7 @@ type ThemeGroup = "cards" | "own" | "christmas"
 const THEME_GROUPS: { value: ThemeGroup; label: string; short: string; count: number; hint: string }[] = [
   { value: "cards", label: "Card themes", short: "Cards", count: CARD_GROUPS.reduce((n, g) => n + g.ids.length, 0), hint: "Plans as cards. Works with the Grid or List layout below." },
   { value: "own", label: "Own layouts", short: "Layouts", count: OWN_LAYOUT_IDS.length, hint: "Each one presents plans its own way (bubbles, tickets, chat, vending…)." },
-  { value: "christmas", label: "Christmas", short: "Xmas", count: CHRISTMAS_IDS.length, hint: "Festive themes for the holidays. Switch back to your usual theme after Christmas." },
+  { value: "christmas", label: "Christmas", short: "Xmas", count: CHRISTMAS_IDS.length, hint: "Book a festive theme for dates. Your everyday theme comes back by itself." },
 ]
 
 const groupOf = (id: number): ThemeGroup =>
@@ -389,6 +396,8 @@ function encodeTemplate(id: number, layout: "grid" | "list" | "default") {
   if (SIGNATURE_TEMPLATE_IDS.includes(id)) return id
   return layout === "list" ? id + 100 : layout === "grid" ? id + 200 : id
 }
+
+type HotspotHoliday = { templateId: number; window: HolidayWindow } | null
 
 // ==========================================
 // PROPS
@@ -421,6 +430,11 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
   // Bubbles, Spotlight, Boarding Pass, Chat and Vending have their own plan layout
   const isSignature = SIGNATURE_TEMPLATE_IDS.includes(templateId)
   const [portalFont, setPortalFont] = useState<AppearanceFont>("outfit")
+  // Christmas theme booked for dates (template stored without the layout flag here)
+  const [holiday, setHoliday] = useState<HotspotHoliday>(null)
+  const [originalHoliday, setOriginalHoliday] = useState<HotspotHoliday>(null)
+  // The theme shown in the preview: the last one tapped
+  const [previewId, setPreviewId] = useState<number>(1)
   const [themeGroup, setThemeGroup] = useState<ThemeGroup>("cards")
 
   // UI state
@@ -473,6 +487,19 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
       setAnnouncementText(values.announcement_text)
       setHidePlanSpeed(values.hide_plan_speed)
       setPortalFont(values.portal_font)
+
+      const r = router as any
+      const loadedHoliday: HotspotHoliday =
+        r.holiday_template_id && r.holiday_start
+          ? {
+              templateId: Number(r.holiday_template_id) % 100,
+              window: { preset: (r.holiday_preset || "custom") as SeasonalPresetId, start: r.holiday_start, end: r.holiday_end ?? null },
+            }
+          : null
+      setHoliday(loadedHoliday)
+      setOriginalHoliday(loadedHoliday)
+      const showingNow = loadedHoliday && holidayWindowState(loadedHoliday.window) === "active" ? loadedHoliday.templateId : baseTemplateId
+      setPreviewId(showingNow)
       setThemeGroup(groupOf(baseTemplateId))
       
       // Fix logo URL resolution - handle relative paths from backend
@@ -516,9 +543,10 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
       announcementText !== original.announcement_text ||
       hidePlanSpeed !== original.hide_plan_speed ||
       portalFont !== original.portal_font ||
+      JSON.stringify(holiday) !== JSON.stringify(originalHoliday) ||
       logoFile !== null
     setDirty(isDirty)
-  }, [templateId, hotspotName, supportPhone, announcementText, hidePlanSpeed, portalFont, original, logoFile, planLayout, isSignature])
+  }, [templateId, hotspotName, supportPhone, announcementText, hidePlanSpeed, portalFont, original, logoFile, planLayout, isSignature, holiday, originalHoliday])
 
   // ── Save — PATCH only changed fields ──
   const handleSave = async () => {
@@ -552,6 +580,20 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
     if (announcementText !== original.announcement_text) payload.announcement_text = announcementText
     if (hidePlanSpeed !== original.hide_plan_speed) payload.hide_plan_speed = hidePlanSpeed
     if (portalFont !== original.portal_font) payload.portal_font = portalFont
+    // Silent Night follows the plan layout too, so re-encode the booking when either changes
+    const holidayEncoded = holiday ? encodeTemplate(holiday.templateId, isSignature ? "default" : planLayout) : null
+    const originalHolidayEncoded = originalHoliday ? encodeTemplate(originalHoliday.templateId, original._planLayout) : null
+    if (JSON.stringify(holiday) !== JSON.stringify(originalHoliday) || holidayEncoded !== originalHolidayEncoded) {
+      if (holiday && holiday.window.end && holiday.window.end < holiday.window.start) {
+        toast.error("The Christmas end date is before its start date")
+        setSaving(false)
+        return
+      }
+      payload.holiday_template_id = holidayEncoded
+      payload.holiday_start = holiday?.window.start ?? null
+      payload.holiday_end = holiday?.window.end ?? null
+      payload.holiday_preset = holiday?.window.preset ?? ""
+    }
 
     if (Object.keys(payload).length === 0 && !logoFile) {
       toast.info("No changes to save")
@@ -579,6 +621,7 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
         _planLayout: isSignature ? "default" : planLayout,
       })
       if (isSignature) setPlanLayout("default")
+      setOriginalHoliday(holiday)
       setDirty(false)
       if (logoFile) {
         setExistingLogo(logoPreview)
@@ -691,14 +734,16 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
       <div className="grid gap-6 lg:grid-cols-2">
         {/* ───────────── LEFT COLUMN: Settings ───────────── */}
         <div className="space-y-6">
-          {/* Theme picker: grouped by layout, compact tiles */}
+          {/* Theme picker: grouped by layout, compact tiles, Christmas booked for dates */}
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2">
                 <Palette className="w-5 h-5" />
                 Portal Theme
               </CardTitle>
-              <CardDescription>Choose how the WiFi login page looks for this router</CardDescription>
+              <CardDescription>
+                Pick an everyday theme, and book a Christmas theme for the holidays if you like.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {/* What's chosen */}
@@ -707,16 +752,22 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
                   <ThemeThumb tpl={selectedTemplate} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Selected theme</p>
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Everyday theme</p>
                   <p className="truncate text-sm font-semibold">
                     {selectedTemplate.name}
                     {!isSignature && (
                       <span className="font-normal text-muted-foreground"> · {planLayout === "default" ? "default plans" : `${planLayout} plans`}</span>
                     )}
                   </p>
+                  {holiday && (
+                    <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+                      <Gift className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      {tplById(holiday.templateId).name} · {formatRange(holiday.window.start, holiday.window.end)}
+                    </p>
+                  )}
                 </div>
                 <Button variant="ghost" size="sm" asChild className="shrink-0">
-                  <a href={`/hotspot/${routerId}?preview_template=${encodeTemplate(templateId, planLayout)}`} target="_blank" rel="noopener noreferrer" aria-label={`Preview ${selectedTemplate.name} on your live portal`}>
+                  <a href={`/hotspot/${routerId}?preview_template=${encodeTemplate(previewId, planLayout)}`} target="_blank" rel="noopener noreferrer" aria-label={`Preview ${tplById(previewId).name} on your live portal`}>
                     <ExternalLink className="h-4 w-4" />
                     <span className="ml-1.5 hidden sm:inline">Live</span>
                   </a>
@@ -746,29 +797,77 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
               </div>
               <p className="text-xs text-muted-foreground">{THEME_GROUPS.find((g) => g.value === themeGroup)?.hint}</p>
 
-              {themeGroup === "cards" ? (
+              {themeGroup === "cards" && (
                 <div className="space-y-3">
                   {CARD_GROUPS.map((g) => (
                     <div key={g.label}>
                       <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{g.label}</p>
                       <div role="radiogroup" aria-label={`${g.label} card themes`} className="grid grid-cols-3 gap-2 sm:grid-cols-5 2xl:grid-cols-6">
                         {g.ids.map((id) => (
-                          <ThemeTile key={id} tpl={tplById(id)} selected={templateId === id} onSelect={() => setTemplateId(id)} />
+                          <ThemeTile key={id} tpl={tplById(id)} selected={templateId === id} onSelect={() => { setTemplateId(id); setPreviewId(id) }} />
                         ))}
                       </div>
                     </div>
                   ))}
                 </div>
-              ) : (
-                <div role="radiogroup" aria-label={themeGroup === "own" ? "Themes with their own layout" : "Christmas themes"} className="grid grid-cols-3 gap-2 sm:grid-cols-5 2xl:grid-cols-6">
-                  {(themeGroup === "own" ? OWN_LAYOUT_IDS : CHRISTMAS_IDS).map((id) => (
-                    <ThemeTile key={id} tpl={tplById(id)} selected={templateId === id} onSelect={() => setTemplateId(id)} />
+              )}
+
+              {themeGroup === "own" && (
+                <div role="radiogroup" aria-label="Themes with their own layout" className="grid grid-cols-3 gap-2 sm:grid-cols-5 2xl:grid-cols-6">
+                  {OWN_LAYOUT_IDS.map((id) => (
+                    <ThemeTile key={id} tpl={tplById(id)} selected={templateId === id} onSelect={() => { setTemplateId(id); setPreviewId(id) }} />
                   ))}
                 </div>
               )}
 
+              {themeGroup === "christmas" && (
+                <div className="space-y-4">
+                  <div role="radiogroup" aria-label="Christmas themes" className="grid grid-cols-3 gap-2 sm:grid-cols-5 2xl:grid-cols-6">
+                    {CHRISTMAS_IDS.map((id) => {
+                      const booked = holiday?.templateId === id
+                      const state = booked && holiday ? holidayWindowState(holiday.window) : null
+                      return (
+                        <ThemeTile
+                          key={id}
+                          tpl={tplById(id)}
+                          selected={booked}
+                          tag={state === "active" ? "On" : state === "upcoming" ? "Booked" : undefined}
+                          onSelect={() => {
+                            setHoliday((h) => ({ templateId: id, window: h?.window ?? defaultHolidayWindow() }))
+                            setPreviewId(id)
+                          }}
+                        />
+                      )
+                    })}
+                  </div>
+                  {CHRISTMAS_IDS.includes(templateId) && (
+                    <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-foreground">
+                      {selectedTemplate.name} is set as your everyday theme, so it would stay after Christmas. Book it here instead and pick a card theme as your everyday one.
+                    </p>
+                  )}
+                  {holiday ? (
+                    <div>
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold">When should {tplById(holiday.templateId).name} show?</p>
+                        <Button variant="ghost" size="sm" onClick={() => { setHoliday(null); setPreviewId(templateId) }}>
+                          <X className="mr-1 h-3.5 w-3.5" /> Remove
+                        </Button>
+                      </div>
+                      <HolidaySchedulePicker
+                        value={holiday.window}
+                        onChange={(w) => setHoliday({ ...holiday, window: w })}
+                        holidayName={tplById(holiday.templateId).name}
+                        regularName={selectedTemplate.name}
+                      />
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">Tap a theme to book it, then choose the dates.</p>
+                  )}
+                </div>
+              )}
+
               <p className="border-t border-border pt-3 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">{selectedTemplate.name}:</span> {selectedTemplate.description}
+                <span className="font-medium text-foreground">{tplById(previewId).name}:</span> {tplById(previewId).description}
               </p>
             </CardContent>
           </Card>
@@ -1062,7 +1161,7 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
               {!isDemo ? (
                 <LivePortalFrame
                   routerId={routerId}
-                  encodedTemplateId={isSignature ? templateId : planLayout === "list" ? templateId + 100 : planLayout === "grid" ? templateId + 200 : templateId}
+                  encodedTemplateId={encodeTemplate(previewId, planLayout)}
                   hotspotName={hotspotName}
                   supportPhone={supportPhone}
                   announcementText={announcementText}
@@ -1072,7 +1171,7 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
                 />
               ) : (
               <PortalPreview
-                templateId={templateId}
+                templateId={previewId}
                 hotspotName={hotspotName}
                 supportPhone={supportPhone}
                 announcementText={announcementText}
@@ -1132,7 +1231,7 @@ function ThemeThumb({ tpl }: { tpl: TemplateOption }) {
 }
 
 /** Compact, selectable theme tile used by the grouped picker. */
-function ThemeTile({ tpl, selected, onSelect }: { tpl: TemplateOption; selected: boolean; onSelect: () => void }) {
+function ThemeTile({ tpl, selected, onSelect, tag }: { tpl: TemplateOption; selected: boolean; onSelect: () => void; tag?: string }) {
   return (
     <button
       type="button"
@@ -1151,7 +1250,10 @@ function ThemeTile({ tpl, selected, onSelect }: { tpl: TemplateOption; selected:
           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
         </span>
       )}
-      <span className="block truncate px-1.5 py-1 text-[11px] font-medium">{tpl.name}</span>
+      <span className="flex items-center justify-between gap-1 px-1.5 py-1">
+        <span className="truncate text-[11px] font-medium">{tpl.name}</span>
+        {tag && <span className="shrink-0 rounded-full bg-primary px-1 text-[9px] font-bold uppercase text-primary-foreground">{tag}</span>}
+      </span>
     </button>
   )
 }

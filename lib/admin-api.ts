@@ -205,6 +205,7 @@ import type {
 } from './types'
 
 import { getApiBaseUrl } from './subdomain'
+import type { NotificationContact, NotificationContactInput, NotificationContactsResponse } from './notification-contacts'
 
 // Re-export for backward compatibility
 export type { Customer }
@@ -343,6 +344,21 @@ const getBaseUrl = (): string => {
 
 export interface CustomerPortalThemeSetting {
   customer_portal_theme: string
+  /** Holiday theme booked for a date window (empty = none). */
+  customer_portal_holiday_theme: string
+  customer_portal_holiday_start: string | null
+  customer_portal_holiday_end: string | null
+  customer_portal_holiday_preset: string
+}
+
+function toPortalThemeSetting(data: any, fallback: Partial<CustomerPortalThemeSetting> = {}): CustomerPortalThemeSetting {
+  return {
+    customer_portal_theme: data?.customer_portal_theme || fallback.customer_portal_theme || 'classic',
+    customer_portal_holiday_theme: data?.customer_portal_holiday_theme ?? fallback.customer_portal_holiday_theme ?? '',
+    customer_portal_holiday_start: data?.customer_portal_holiday_start ?? fallback.customer_portal_holiday_start ?? null,
+    customer_portal_holiday_end: data?.customer_portal_holiday_end ?? fallback.customer_portal_holiday_end ?? null,
+    customer_portal_holiday_preset: data?.customer_portal_holiday_preset ?? fallback.customer_portal_holiday_preset ?? '',
+  }
 }
 
 class AdminApiService {
@@ -1267,16 +1283,17 @@ async activateService(
 
   /** Customer (PPPoE) portal theme preset for this tenant. */
   async getCustomerPortalTheme(): Promise<CustomerPortalThemeSetting> {
-    const data = await this.request<{ customer_portal_theme?: string }>('/core/settings/')
-    return { customer_portal_theme: data?.customer_portal_theme || 'classic' }
+    const data = await this.request<any>('/core/settings/')
+    return toPortalThemeSetting(data)
   }
 
-  async updateCustomerPortalTheme(theme: string): Promise<CustomerPortalThemeSetting> {
-    const data = await this.request<{ customer_portal_theme?: string }>('/core/settings/', {
+  /** Save the regular theme and/or the holiday booking (only the fields passed). */
+  async updateCustomerPortalTheme(patch: Partial<CustomerPortalThemeSetting>): Promise<CustomerPortalThemeSetting> {
+    const data = await this.request<any>('/core/settings/', {
       method: 'PATCH',
-      body: JSON.stringify({ customer_portal_theme: theme }),
+      body: JSON.stringify(patch),
     })
-    return { customer_portal_theme: data?.customer_portal_theme || theme }
+    return toPortalThemeSetting(data, patch)
   }
 
   async getSettings(): Promise<any[]> {
@@ -1311,6 +1328,40 @@ async activateService(
       method: 'PATCH',
       body: JSON.stringify(data),
     })
+  }
+
+  // Netily Wrapped (owner)
+  async getWrappedStatus(): Promise<import('@/lib/wrapped/types').WrappedStatus> {
+    return this.request('/analytics/wrapped/status/')
+  }
+
+  async getWrapped(year: number): Promise<import('@/lib/wrapped/types').WrappedPayload> {
+    return this.request(`/analytics/wrapped/${year}/`)
+  }
+
+  async postWrappedEvent(year: number, event: import('@/lib/wrapped/types').WrappedEvent): Promise<void> {
+    await this.request(`/analytics/wrapped/${year}/events/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event }),
+    })
+  }
+
+  // Notification contacts (extra renewal-reminder / product-update recipients)
+  async getNotificationContacts(): Promise<NotificationContactsResponse> {
+    return this.request('/core/notification-contacts/')
+  }
+
+  async createNotificationContact(data: NotificationContactInput): Promise<NotificationContact> {
+    return this.request('/core/notification-contacts/', { method: 'POST', body: JSON.stringify(data) })
+  }
+
+  async updateNotificationContact(id: string, data: Partial<NotificationContactInput>): Promise<NotificationContact> {
+    return this.request(`/core/notification-contacts/${id}/`, { method: 'PATCH', body: JSON.stringify(data) })
+  }
+
+  async deleteNotificationContact(id: string): Promise<void> {
+    await this.request(`/core/notification-contacts/${id}/`, { method: 'DELETE' })
   }
 
   async getTenantBranding(): Promise<{ id: number; name: string; logo?: string; logo_url?: string | null; country?: string; base_currency?: string }> {

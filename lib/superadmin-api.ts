@@ -1492,6 +1492,23 @@ class SuperadminApiService {
     })
   }
 
+  // Netily Wrapped
+  async getTenantWrapped(year: number, tenantId: string, refresh = false): Promise<import("@/lib/wrapped/types").WrappedPayload> {
+    return this.request(`/superadmin/wrapped/${year}/tenants/${tenantId}/${refresh ? "?refresh=1" : ""}`)
+  }
+
+  async getPlatformWrapped(year: number, refresh = false): Promise<import("@/lib/wrapped/types").PlatformWrappedPayload> {
+    return this.request(`/superadmin/wrapped/${year}/platform/${refresh ? "?refresh=1" : ""}`)
+  }
+
+  async getWrappedSettings(): Promise<import("@/lib/wrapped/types").WrappedSettings> {
+    return this.request("/superadmin/wrapped/settings/")
+  }
+
+  async updateWrappedSettings(patch: Partial<Pick<import("@/lib/wrapped/types").WrappedSettings, "wrapped_enabled">>): Promise<import("@/lib/wrapped/types").WrappedSettings> {
+    return this.request("/superadmin/wrapped/settings/", { method: "PATCH", body: JSON.stringify(patch) })
+  }
+
   async getTenant(id: string): Promise<Tenant> {
     return this.request(`/superadmin/tenants/${id}/`)
   }
@@ -1582,6 +1599,10 @@ class SuperadminApiService {
   async getTenantAuditLog(id: string, params?: Record<string, string>): Promise<PaginatedResponse<AuditLogEntry>> {
     const qs = params ? "?" + new URLSearchParams(params).toString() : ""
     return this.request(`/superadmin/tenants/${id}/audit-log/${qs}`)
+  }
+
+  async getTenantNotificationContacts(id: string): Promise<import("./notification-contacts").NotificationContactsResponse> {
+    return this.request(`/superadmin/tenants/${id}/notification-contacts/`)
   }
 
   async getTenantRouters(id: string): Promise<TenantRouter[]> {

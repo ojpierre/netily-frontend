@@ -27,6 +27,7 @@ import {
   BarChart3,
 } from "lucide-react"
 import { NetilyLoader } from "@/components/ui/netily-loader"
+import { WrappedBanner } from "@/components/wrapped/wrapped-banner"
 import { FadeIn } from "@/components/page-transition"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import {
@@ -548,6 +549,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-6 relative">
+      <WrappedBanner />
       {/* Apple-style keyframes */}
       <style>{`
         @keyframes appleHelloIn {

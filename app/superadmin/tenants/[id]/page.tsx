@@ -7,7 +7,7 @@ import {
   ArrowLeft, Building2, CreditCard, Loader2, Save, MoreHorizontal, ExternalLink,
   Pause, Play, Trash2, LogIn, MapPin, Globe, Wifi, Users, TrendingUp, TrendingDown,
   Wallet, Sparkles, CheckCircle2, Radio, Signal, Package, ScrollText, Settings2,
-  RefreshCw, Gauge, Receipt, Router as RouterIcon, ArrowUpRight, ArrowDownRight,
+  RefreshCw, Gauge, Receipt, Router as RouterIcon, ArrowUpRight, ArrowDownRight, Gift,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -29,6 +29,7 @@ import {
 import { TenantBillingTab } from "./components/tenant-billing-tab"
 import { RoutersTab, AuditTab } from "./components/tenant-data-tabs"
 import { StaffTab } from "./components/tenant-staff-tab"
+import { TenantNotificationContactsCard } from "./components/tenant-notification-contacts"
 
 const HARD_DELETE_STEPS = [
   "Verify confirmation and protect system schemas",
@@ -350,6 +351,9 @@ export default function TenantDetailPage() {
           <Button variant="outline" size="sm" onClick={() => load(true)} disabled={refreshing}>
             <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />Refresh
           </Button>
+          <Link href={`/superadmin/wrapped/${id}`}>
+            <Button variant="outline" size="sm"><Gift className="mr-2 h-4 w-4" />View Wrapped</Button>
+          </Link>
           <Button variant="outline" size="sm" onClick={() => setTab("billing")}>
             <CreditCard className="mr-2 h-4 w-4" />Manage subscription
           </Button>
@@ -654,6 +658,7 @@ export default function TenantDetailPage() {
               )}
             </>
           )}
+          <TenantNotificationContactsCard tenantId={id} />
         </TabsContent>
 
         {/* ═════════ BILLING ═════════ */}

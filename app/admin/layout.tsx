@@ -86,6 +86,7 @@ import { NetilySupportChat } from "@/components/netily-support-chat"
 import { AssistantLauncher } from "@/components/ai-assistant"
 import { AdminOnboardingTour } from "@/components/admin-onboarding-tour"
 import { WhatsNewPopup } from "@/components/whats-new-popup"
+import { useWrappedStatus } from "@/lib/wrapped/use-wrapped-status"
 import { AdminAnniversaryBar, AdminAnniversaryConfetti } from "@/components/admin-anniversary"
 import { AdminProfileMenu } from "@/components/admin-profile-menu"
 import { MotionThemeBackdrop } from "@/components/motion-theme-backdrop"
@@ -716,6 +717,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const { user, logout, loading, country, localeLoading } = useAdminAuth()
+  const { status: wrappedStatus } = useWrappedStatus(!!user)
 
   useEffect(() => {
     if (typeof window === "undefined") return
@@ -761,7 +763,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   }, [])
 
   // Check if we're on a public/special page handled outside tenant admin auth.
-  const isPublicPage = pathname?.startsWith('/admin/login') || pathname?.startsWith('/admin/selfie') || pathname?.startsWith('/admin/brand-guide')
+  const isPublicPage = pathname?.startsWith('/admin/login') || pathname?.startsWith('/admin/selfie') || pathname?.startsWith('/admin/brand-guide') || pathname?.startsWith('/admin/wrapped')
 
   // Handle hydration
   useEffect(() => {
@@ -1419,7 +1421,7 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
                 </p>
               )}
               <ul className="space-y-0.5">
-                {bottomNavItems.map((item) => {
+                {[...(wrappedStatus?.can_view ? [{ name: `Wrapped ${wrappedStatus.year}`, href: "/admin/wrapped", icon: Gift, dot: !wrappedStatus.opened }] : []), ...bottomNavItems].map((item: { name: string; href: string; icon: typeof Gift; dot?: boolean }) => {
                   const isActive = pathname === item.href
                   return (
                     <AnimatedNavItem key={item.name} isActive={isActive}>
@@ -1443,6 +1445,9 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
                         <item.icon className="relative z-10 w-[18px] h-[18px] shrink-0" />
                         {!sidebarCollapsed && (
                           <span className="relative z-10 font-medium">{item.name}</span>
+                        )}
+                        {item.dot && (
+                          <span aria-label="New" className="relative z-10 ml-auto h-2 w-2 shrink-0 rounded-full bg-pink-500" />
                         )}
                       </Link>
                     </AnimatedNavItem>
