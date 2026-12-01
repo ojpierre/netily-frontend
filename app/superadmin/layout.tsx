@@ -41,6 +41,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   type LucideIcon,
+  HeartHandshake,
 } from "lucide-react"
 import { SuperAdminAuthProvider, useSuperAdminAuth } from "./superadmin-auth-context"
 import { Button } from "@/components/ui/button"
@@ -107,6 +108,7 @@ const navSections: NavSection[] = [
   {
     title: "Growth",
     items: [
+      { name: "Retention Studio", href: "/superadmin/retention", icon: HeartHandshake },
       { name: "Leads", href: "/superadmin/leads", icon: UserPlus },
       { name: "Referrals", href: "/superadmin/referrals", icon: Gift },
       { name: "Shop", href: "/superadmin/shop", icon: ShoppingBag },

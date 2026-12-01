@@ -56,6 +56,7 @@ import {
   Clock3,
   MonitorSmartphone,
   LayoutTemplate,
+  HeartHandshake,
 } from "lucide-react"
 import { AdminAuthProvider, useAdminAuth } from "./admin-auth-context"
 import { PageTransition, AnimatedNavItem } from "@/components/page-transition"
@@ -205,8 +206,15 @@ const navigationSections: NavigationSection[] = [
       { name: "Users", href: "/admin/users", icon: Users, allowedRoles: USER_MANAGEMENT_ROLES },
       { name: "Staff", href: "/admin/staff", icon: UserCog, allowedRoles: ADMIN_ROLES },
       { name: "Plans", href: "/admin/plans", icon: Package, allowedRoles: ADMIN_ROLES },
-      { name: "Hotspot Captive Portal", href: "/admin/captive-portal", icon: MonitorSmartphone, allowedRoles: NETWORK_ROLES },
-      { name: "PPPoE Captive Portal", href: "/admin/pppoe-portal", icon: LayoutTemplate, allowedRoles: ADMIN_ROLES },
+    ],
+  },
+  {
+    // Everything customers see before they log in: the two portals and the ads shown on them
+    title: "Captive Portals",
+    items: [
+      { name: "Hotspot Portal", href: "/admin/captive-portal", icon: MonitorSmartphone, allowedRoles: NETWORK_ROLES },
+      { name: "PPPoE Portal", href: "/admin/pppoe-portal", icon: LayoutTemplate, allowedRoles: ADMIN_ROLES },
+      { name: "Portal Ads", href: "/admin/ads", icon: Image, allowedRoles: ENGAGEMENT_ROLES },
     ],
   },
   {
@@ -258,11 +266,11 @@ const navigationSections: NavigationSection[] = [
   {
     title: "Engagement",
     items: [
+      { name: "Retention Studio", href: "/admin/retention", icon: HeartHandshake, allowedRoles: ENGAGEMENT_ROLES },
       { name: "Tickets", href: "/admin/tickets", icon: Ticket, allowedRoles: [...SUPPORT_ROLES, "technician"] },
       { name: "Leads", href: "/admin/leads", icon: UserPlus, allowedRoles: ENGAGEMENT_ROLES },
       { name: "Loyalty", href: "/admin/loyalty", icon: Gift, allowedRoles: ENGAGEMENT_ROLES },
       { name: "SMS", href: "/admin/sms", icon: MessageSquare, allowedRoles: [...ENGAGEMENT_ROLES, "accountant"] },
-      { name: "Ads", href: "/admin/ads", icon: Image, allowedRoles: ENGAGEMENT_ROLES },
     ],
   },
   {
