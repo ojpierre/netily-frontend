@@ -5,7 +5,8 @@ import { motion } from "framer-motion"
 import { Download, Share2 } from "lucide-react"
 import type { CardContext, PaymentsCard, SummaryCard } from "@/lib/wrapped/types"
 import { buildHighlights, formatHighlight } from "@/lib/wrapped/copy"
-import { downloadBlob, FOOTER_TEXT, posterFilename, renderPoster, sharePoster, type ShareFormat } from "@/lib/wrapped/share-image"
+import { InternetilyLogo } from "@/components/internetily-logo"
+import { downloadBlob, FOOTER_SITE, FOOTER_TEXT, posterFilename, renderPoster, sharePoster, type ShareFormat } from "@/lib/wrapped/share-image"
 import { BODY_FONT, DISPLAY_FONT, Kicker, useCard } from "./kit"
 import { Emblem } from "./archetype"
 import { IspMark } from "./intro"
@@ -112,7 +113,12 @@ export function SummaryCardView({ ctx }: { card: SummaryCard; ctx: CardContext }
             <div style={{ fontFamily: BODY_FONT, fontWeight: 700, fontSize: "4.2cqw", color: "#fff" }}>{tagline}</div>
           )}
         </div>
-        <div style={{ fontFamily: BODY_FONT, fontSize: "3cqw", fontWeight: 600, color: "rgba(255,255,255,0.88)", textAlign: "center" }}>{FOOTER_TEXT}</div>
+        {/* Mirrors the exported poster footer: Internetily lockup + site */}
+        <div className="flex items-center justify-center" style={{ gap: "2.6cqw", fontFamily: BODY_FONT, fontSize: "3.2cqw", fontWeight: 600, color: "rgba(255,255,255,0.9)" }} aria-label={FOOTER_TEXT}>
+          <InternetilyLogo tone="onDark" className="h-[max(24px,6cqw)]" />
+          <span aria-hidden className="h-[1.2em] w-px bg-white/50" />
+          <span aria-hidden>{FOOTER_SITE}</span>
+        </div>
       </motion.div>
 
       {/* Controls */}

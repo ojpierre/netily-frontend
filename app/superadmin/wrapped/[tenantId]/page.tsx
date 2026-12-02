@@ -55,7 +55,7 @@ export default function TenantWrappedPage() {
       story={story}
       onExit={exit}
       storageKey={`tenant:${tenantId}:${story.year}`}
-      chip={`Viewing as ${story.isp.name} · superadmin, not counted`}
+      chip={`Viewing as ${story.isp.name}`}
       headerActions={
         <button
           type="button" onClick={() => load(true)} disabled={refreshing} aria-label="Recompute this tenant's Wrapped"

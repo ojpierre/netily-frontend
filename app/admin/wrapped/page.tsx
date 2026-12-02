@@ -93,7 +93,6 @@ function AdminWrapped() {
       onReachThanks={onReachThanks}
       onShared={onShared}
       storageKey={`owner:${story.year}`}
-      chip={isSuper ? "Superuser view, not counted" : undefined}
     />
   )
 }

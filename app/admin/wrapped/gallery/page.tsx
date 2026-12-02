@@ -6,6 +6,7 @@ import { useAdminAuth } from "@/app/admin/admin-auth-context"
 import { WrappedCardView, renderableCards } from "@/components/wrapped/cards"
 import { FIXTURE_KEYS, getFixture } from "@/lib/wrapped/fixtures"
 import type { CardContext, StoryData } from "@/lib/wrapped/types"
+import { WrappedBrand } from "@/components/wrapped/brand"
 
 const DEV = process.env.NODE_ENV !== "production"
 
@@ -43,6 +44,7 @@ export default function WrappedGalleryPage() {
   if (!allowed) return <div className="p-8 text-slate-700">The Wrapped gallery is for development and superusers only.</div>
   return (
     <main className="min-h-screen p-6" style={{ background: "#0b0d1a" }}>
+      <WrappedBrand className="mb-3 text-sm" />
       <h1 className="mb-6 text-2xl font-extrabold text-white">Netily Wrapped gallery</h1>
       {FIXTURE_KEYS.map((key) => {
         const story = getFixture(key)

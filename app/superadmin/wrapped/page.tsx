@@ -3,10 +3,11 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
-import { ArrowLeft, Gift, Loader2, Play, RefreshCw } from "lucide-react"
+import { ArrowLeft, Loader2, Play, RefreshCw } from "lucide-react"
 import { superadminApi } from "@/lib/superadmin-api"
 import { useSuperAdminAuth } from "@/app/superadmin/superadmin-auth-context"
 import { StoryPlayer } from "@/components/wrapped/story-player"
+import { WrappedBrand } from "@/components/wrapped/brand"
 import { WrappedLoading, WrappedMessage } from "@/components/wrapped/wrapped-message"
 import { getFixture } from "@/lib/wrapped/fixtures"
 import { defaultWrappedYear } from "@/lib/wrapped/format"
@@ -89,7 +90,7 @@ function PlatformWrapped() {
           <ArrowLeft className="h-4 w-4" aria-hidden /> Back to dashboard
         </Link>
         <div>
-          <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-white/15"><Gift className="h-7 w-7" aria-hidden /></span>
+          <WrappedBrand year={year} className="mb-5 text-sm" logoClassName="h-7" />
           <h1 className="text-3xl font-extrabold tracking-tight">Platform Wrapped {year}</h1>
           <p className="mt-2 text-base font-medium">Netily&apos;s year across every ISP. Pick who it&apos;s for, then press play.</p>
         </div>

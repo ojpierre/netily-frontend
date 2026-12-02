@@ -27,48 +27,52 @@ function GiftBox({ animate }: { animate: boolean }) {
   )
 }
 
-export function WrappedBanner() {
-  const { status } = useWrappedStatus()
+export interface WrappedBannerViewProps {
+  year: number
+  title: string
+  subtitle: string
+  href: string
+  cta: string
+  /** localStorage key; dismissing hides the banner for that year. */
+  storageKey: string
+}
+
+/** Presentational banner shared by the tenant and super admin dashboards. */
+export function WrappedBannerView({ year, title, subtitle, href, cta, storageKey }: WrappedBannerViewProps) {
   const reduced = useReducedMotion()
   const [dismissed, setDismissed] = useState(true)
 
   useEffect(() => {
-    if (!status) return
-    try { setDismissed(window.localStorage.getItem(dismissKey(status.year)) === "1") } catch { setDismissed(false) }
-  }, [status])
+    try { setDismissed(window.localStorage.getItem(storageKey) === "1") } catch { setDismissed(false) }
+  }, [storageKey])
 
-  if (!status || !status.can_view || dismissed) return null
+  if (dismissed) return null
 
-  const done = status.completed
   const dismiss = () => {
     setDismissed(true)
-    try { window.localStorage.setItem(dismissKey(status.year), "1") } catch { /* ignore */ }
+    try { window.localStorage.setItem(storageKey, "1") } catch { /* ignore */ }
   }
 
   return (
     <motion.section
       initial={reduced ? false : { opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
-      aria-label={`Netily Wrapped ${status.year}`}
+      aria-label={`Netily Wrapped ${year}`}
       className="relative overflow-hidden rounded-2xl text-white shadow-lg"
       style={{ background: "linear-gradient(120deg, #4c1d95 0%, #9d174d 100%)" }}
     >
       <div aria-hidden className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
-      <div className="relative flex flex-wrap items-center gap-4 p-4 pr-12 sm:px-5">
+      <div className="relative flex flex-wrap items-center gap-x-4 gap-y-3 p-4 pr-12 sm:pl-5 sm:pr-14">
         <GiftBox animate={!reduced} />
-        <div className="min-w-0 flex-1">
-          <p className="text-base font-extrabold leading-tight sm:text-lg">
-            {done ? `Your Netily Wrapped ${status.year}` : `Your Netily Wrapped ${status.year} is ready 🎁`}
-          </p>
-          <p className="mt-0.5 text-sm font-medium text-white">
-            {done ? "Replay · Share your card" : "See what you built"}
-          </p>
+        <div className="min-w-[12rem] flex-1">
+          <p className="text-base font-extrabold leading-tight sm:text-lg">{title}</p>
+          <p className="mt-0.5 text-sm font-medium text-white">{subtitle}</p>
         </div>
         <Link
-          href="/admin/wrapped"
+          href={href}
           className="inline-flex min-h-[40px] items-center gap-2 rounded-full bg-white px-4 text-sm font-bold text-[#4c1d95] transition hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          {done ? "Replay" : "Unwrap"}
+          {cta}
           <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
       </div>
@@ -81,5 +85,22 @@ export function WrappedBanner() {
         <X className="h-4 w-4" />
       </button>
     </motion.section>
+  )
+}
+
+/** Tenant dashboard banner (ISP owner). */
+export function WrappedBanner() {
+  const { status } = useWrappedStatus()
+  if (!status || !status.can_view) return null
+  const done = status.completed
+  return (
+    <WrappedBannerView
+      year={status.year}
+      title={done ? `Your Netily Wrapped ${status.year}` : `Your Netily Wrapped ${status.year} is ready 🎁`}
+      subtitle={done ? "Replay · Share your card" : "See what you built"}
+      href="/admin/wrapped"
+      cta={done ? "Replay" : "Unwrap"}
+      storageKey={dismissKey(status.year)}
+    />
   )
 }

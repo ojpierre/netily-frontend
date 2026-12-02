@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react"
 import type { CardContext, StoryData, WrappedCardData } from "@/lib/wrapped/types"
 import { cardAriaText } from "@/lib/wrapped/copy"
 import { renderableCards, WrappedCardView, backgroundFor } from "./cards"
+import { WrappedBrand } from "./brand"
 
 export interface StoryPlayerProps {
   story: StoryData
@@ -16,7 +17,7 @@ export interface StoryPlayerProps {
   onShared?: () => void
   /** localStorage scope for "remember position for 24h". */
   storageKey?: string
-  /** Small chip under the progress bars, e.g. "Viewing as Pink4 · superadmin, not counted". */
+  /** Small chip under the progress bars, e.g. "Viewing as Pink4". */
   chip?: string
   /** Extra header actions (e.g. a refresh button). */
   headerActions?: React.ReactNode
@@ -264,13 +265,13 @@ export function StoryPlayer({ story, onExit, onReachThanks, onShared, storageKey
               ))}
             </div>
             <div className="pointer-events-auto flex items-center justify-between px-3 pt-2">
-              {chip ? (
-                <span title={chip} className="min-w-0 truncate rounded-full bg-black/55 px-3 py-1 text-[11px] font-semibold text-white">{chip}</span>
-              ) : (
-                <span className="text-[13px] font-bold tracking-wide text-white" style={{ textShadow: "0 1px 6px rgba(0,0,0,0.5)" }}>
-                  Netily Wrapped {story.year}
-                </span>
-              )}
+              {/* Internetily lockup signs every card; drop-shadow keeps it legible on bright card art */}
+              <span className="flex min-w-0 items-center gap-2" style={{ filter: "drop-shadow(0 1px 4px rgba(0,0,0,0.45))" }}>
+                <WrappedBrand year={story.year} label={chip ? null : "Wrapped"} className="shrink-0 text-[13px]" />
+                {chip && (
+                  <span title={chip} className="min-w-0 truncate rounded-full bg-black/55 px-3 py-1 text-[11px] font-semibold text-white">{chip}</span>
+                )}
+              </span>
               <div className="ml-2 flex shrink-0 items-center gap-2">
                 {headerActions}
                 <button type="button" className={btn} onClick={() => setUserPaused((v) => !v)} aria-pressed={userPaused} aria-label={userPaused ? "Resume story" : "Pause story"}>

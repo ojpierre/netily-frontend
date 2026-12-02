@@ -23,7 +23,11 @@ export const POSTER_SIZES: Record<ShareFormat, { w: number; h: number }> = {
   feed: { w: 1080, h: 1350 },
 }
 
-export const FOOTER_TEXT = "Powered by Netily · netily.co.ke"
+export const FOOTER_SITE = "netily.co.ke"
+/** Accessible/fallback text for the footer; the poster itself draws the official lockup. */
+export const FOOTER_TEXT = `Powered by Internetily · ${FOOTER_SITE}`
+/** Official white lockup (public/brand). Same origin, so it never taints the canvas. */
+const BRAND_LOCKUP_URL = "/brand/internetily-lockup-white.png"
 
 function cssFont(variable: string, fallback: string): string {
   try {
@@ -118,7 +122,7 @@ export async function renderPoster(input: PosterInput): Promise<Blob> {
     await Promise.all([document.fonts.load(`900 80px ${display}`), document.fonts.load(`700 40px ${body}`)])
   } catch { /* fonts are best-effort */ }
 
-  const logo = input.logoUrl ? await loadImage(input.logoUrl) : null
+  const [logo, brand] = await Promise.all([input.logoUrl ? loadImage(input.logoUrl) : Promise.resolve(null), loadImage(BRAND_LOCKUP_URL)])
   const p = input.palette
 
   // Background
@@ -223,7 +227,7 @@ export async function renderPoster(input: PosterInput): Promise<Blob> {
     ctx.fillStyle = "rgba(255,255,255,0.94)"
     ctx.font = `500 ${story ? 36 : 31}px ${body}`
     for (const l of wrapLines(ctx, input.archetype.line, w - pad * 2 - 40, 2)) {
-      if (y > h - (story ? 150 : 110)) break // keep clear of the footer
+      if (y > h - (story ? 180 : 132)) break // keep clear of the footer lockup
       ctx.fillText(l, cx, y); y += story ? 48 : 42
     }
   } else if (input.tagline) {
@@ -232,11 +236,32 @@ export async function renderPoster(input: PosterInput): Promise<Blob> {
     for (const l of wrapLines(ctx, input.tagline, w - pad * 2 - 40, 3)) { ctx.fillText(l, cx, y + 20); y += story ? 58 : 50 }
   }
 
-  // Footer
-  ctx.fillStyle = "rgba(255,255,255,0.9)"
+  // Footer: official Internetily lockup | site. Drawn at the artwork's own
+  // aspect ratio (never stretched); falls back to text if the asset fails.
+  const footerMid = h - (story ? 108 : 76)
   ctx.font = `600 32px ${body}`
-  ctx.textAlign = "center"
-  ctx.fillText(FOOTER_TEXT, cx, h - (story ? 96 : 64))
+  ctx.fillStyle = "rgba(255,255,255,0.9)"
+  ctx.textBaseline = "middle"
+  if (brand) {
+    const lh = story ? 60 : 50
+    const lw = (brand.width / brand.height) * lh
+    const gapX = 30
+    const siteW = ctx.measureText(FOOTER_SITE).width
+    const total = lw + gapX * 2 + 2 + siteW
+    let x = cx - total / 2
+    ctx.drawImage(brand, x, footerMid - lh / 2, lw, lh)
+    x += lw + gapX
+    ctx.fillStyle = "rgba(255,255,255,0.5)"
+    ctx.fillRect(x, footerMid - 22, 2, 44)
+    x += 2 + gapX
+    ctx.fillStyle = "rgba(255,255,255,0.9)"
+    ctx.textAlign = "left"
+    ctx.fillText(FOOTER_SITE, x, footerMid + 2)
+  } else {
+    ctx.textAlign = "center"
+    ctx.fillText(FOOTER_TEXT, cx, footerMid)
+  }
+  ctx.textBaseline = "alphabetic"
 
   return await new Promise<Blob>((resolve, reject) => {
     try {

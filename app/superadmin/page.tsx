@@ -17,6 +17,7 @@ import {
   BarChart3,
   XCircle,
 } from "lucide-react"
+import { PlatformWrappedBanner } from "@/components/wrapped/platform-wrapped-banner"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -198,6 +199,8 @@ export default function SuperAdminDashboardPage() {
 
   return (
     <div className="space-y-6">
+      <PlatformWrappedBanner />
+
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-white">Platform Overview</h1>

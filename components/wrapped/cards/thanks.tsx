@@ -5,6 +5,7 @@ import { motion } from "framer-motion"
 import type { CardContext, ThanksCard } from "@/lib/wrapped/types"
 import { getCopy } from "@/lib/wrapped/copy"
 import { BODY_FONT, DISPLAY_FONT, ExtraLine, Kicker, Words, useCard } from "./kit"
+import { InternetilyLogo } from "@/components/internetily-logo"
 
 // A loose, quick scrawl in the spirit of a doctor's signature. Drawn as two strokes.
 const SCRAWL =
@@ -40,12 +41,15 @@ export function ThanksCardView({ card, ctx }: { card: ThanksCard; ctx: CardConte
           <motion.path d={SCRAWL} stroke="#fff" strokeWidth={3.6} strokeLinecap="round" strokeLinejoin="round" {...draw(1.6, 1.2)} />
           <motion.path d={FLOURISH} stroke={palette.accent} strokeWidth={2.6} strokeLinecap="round" {...draw(2.7, 0.5)} />
         </svg>
-        <motion.p
+        <motion.div
           initial={ctx.reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 3.1, duration: 0.6 }}
-          style={{ fontFamily: BODY_FONT, fontWeight: 700, fontSize: "4.6cqw", color: "#fff", letterSpacing: "0.02em" }}
+          className="flex flex-col items-start"
+          style={{ gap: "2cqw", marginTop: "1cqw" }}
         >
-          The Netily Team
-        </motion.p>
+          <span style={{ fontFamily: BODY_FONT, fontWeight: 600, fontSize: "3.8cqw", color: "#fff", letterSpacing: "0.02em" }}>With thanks, the team at</span>
+          {/* Official white lockup; max() keeps it at the 24px brand minimum on small screens */}
+          <InternetilyLogo tone="onDark" className="h-[max(24px,7.5cqw)]" />
+        </motion.div>
         {copy.extra && <ExtraLine text={copy.extra} delay={3.4} />}
       </div>
     </div>
