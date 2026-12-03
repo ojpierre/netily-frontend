@@ -820,7 +820,7 @@ export default function AlertsPage() {
             <SheetDescription>{selectedAlert?.title}</SheetDescription>
           </SheetHeader>
           {selectedAlert && (
-            <ScrollArea className="h-[calc(100vh-120px)] pr-4">
+            <ScrollArea className="-mr-4 min-h-0 flex-1 pr-4">
               <div className="space-y-6 py-4">
                 {/* Status Card */}
                 <Card>

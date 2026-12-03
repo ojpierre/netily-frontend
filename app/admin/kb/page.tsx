@@ -627,7 +627,7 @@ export default function KnowledgeBasePage() {
             <SheetDescription>{selectedArticle?.summary}</SheetDescription>
           </SheetHeader>
           {selectedArticle && (
-            <ScrollArea className="h-[calc(100vh-120px)] pr-4">
+            <ScrollArea className="-mr-4 min-h-0 flex-1 pr-4">
               <div className="space-y-6 py-4">
                 {/* Meta */}
                 <div className="flex items-center gap-2 flex-wrap">

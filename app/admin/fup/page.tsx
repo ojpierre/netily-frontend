@@ -959,7 +959,7 @@ export default function FUPPage() {
               {editingPolicyId ? "Update limits and throttle speeds" : "Define limits and throttle speeds"}
             </SheetDescription>
           </SheetHeader>
-          <ScrollArea className="h-[calc(100vh-120px)] mt-4 pr-4">
+          <ScrollArea className="-mr-4 min-h-0 flex-1 pr-4">
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Policy Name</Label>
