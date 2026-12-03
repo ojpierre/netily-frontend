@@ -4,16 +4,13 @@ import React, { useState, useEffect, useCallback } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
-  Users,
   UserCheck,
   UserX,
-  Activity,
   DollarSign,
   TrendingUp,
   TrendingDown,
   ArrowUpRight,
   Loader2,
-  Wifi,
   WifiOff,
   Server,
   AlertTriangle,
@@ -21,15 +18,12 @@ import {
   Clock,
   RefreshCw,
   ChevronRight,
-  Zap,
-  Shield,
-  CreditCard,
   BarChart3,
 } from "lucide-react"
 import { NetilyLoader } from "@/components/ui/netily-loader"
 import { WrappedBanner } from "@/components/wrapped/wrapped-banner"
 import { FadeIn } from "@/components/page-transition"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   BarChart,
   Bar,
@@ -55,6 +49,8 @@ import {
 } from "@/lib/rbac"
 import { RevenueStatCard } from "@/components/ui/revenue-stat-card"
 import { DashboardKpiCards } from "@/components/admin/dashboard-kpi-cards"
+import { DashboardQuickActions } from "@/components/admin/dashboard-quick-actions"
+import { DashboardActivityFeed } from "@/components/admin/dashboard-activity-feed"
 import { InsightCards } from "@/components/ai-assistant"
 import { PaymentTicker } from "@/components/ui/payment-ticker"
 import type {
@@ -89,20 +85,6 @@ interface ActivityItem {
 function formatKSh(amount: number | string | undefined): string {
   const num = typeof amount === "string" ? parseFloat(amount) : amount || 0
   return `KSh ${num.toLocaleString("en-KE", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
-}
-
-// Helper: relative time
-function timeAgo(timestamp: string): string {
-  const now = new Date()
-  const then = new Date(timestamp)
-  const diffMs = now.getTime() - then.getTime()
-  const diffMins = Math.floor(diffMs / 60000)
-  if (diffMins < 1) return "just now"
-  if (diffMins < 60) return `${diffMins}m ago`
-  const diffHrs = Math.floor(diffMins / 60)
-  if (diffHrs < 24) return `${diffHrs}h ago`
-  const diffDays = Math.floor(diffHrs / 24)
-  return `${diffDays}d ago`
 }
 
 // ChangeBadge component for revenue changes
@@ -270,6 +252,7 @@ export default function AdminDashboard() {
   const [tickerItems, setTickerItems] = useState<string[]>([])
   const [recentActivities, setRecentActivities] = useState<ActivityItem[]>([])
   const [recentActivitiesLoading, setRecentActivitiesLoading] = useState(true)
+  const [recentActivitiesError, setRecentActivitiesError] = useState(false)
   const [sessionStartedAt, setSessionStartedAt] = useState<Date | null>(null)
   const [sessionSeconds, setSessionSeconds] = useState(0)
   
@@ -355,14 +338,6 @@ export default function AdminDashboard() {
         canDo(user, "/admin/settings/billing", "view")
       )
     )
-  const quickActions = [
-    { href: "/admin/users", label: "Manage Users", icon: Users, className: "text-blue-600" },
-    { href: "/admin/routers", label: "Manage Routers", icon: Wifi, className: "text-green-600" },
-    { href: "/admin/payments", label: "View Payments", icon: CreditCard, className: "text-purple-600" },
-    { href: "/admin/tickets", label: "Support Tickets", icon: Ticket, className: "text-amber-600" },
-    { href: "/admin/plans", label: "Manage Plans", icon: BarChart3, className: "text-cyan-600" },
-    { href: "/admin/invoices", label: "Invoices", icon: DollarSign, className: "text-green-600" },
-  ].filter((item) => canOpenRoute(item.href))
 
   // ─── FETCH TICKER DATA ───
   const fetchTickerData = useCallback(async () => {
@@ -381,8 +356,9 @@ export default function AdminDashboard() {
   const fetchRecentActivity = useCallback(async () => {
     try {
       setRecentActivitiesLoading(true)
+      setRecentActivitiesError(false)
       const response = await adminApi.getAuditLogs({
-        page_size: "6",
+        page_size: "15",
         hide_platform_superadmin: "true",
       })
       const rows = ((response.results || []) as AuditLog[])
@@ -405,6 +381,7 @@ export default function AdminDashboard() {
     } catch (err) {
       console.warn("Recent activity fetch failed:", err)
       setRecentActivities([])
+      setRecentActivitiesError(true)
     } finally {
       setRecentActivitiesLoading(false)
     }
@@ -1282,100 +1259,26 @@ export default function AdminDashboard() {
       </div>
 
       {/* ─── Row 3: Quick Actions & Recent Activity ─── */}
-      <div className="grid gap-4 md:grid-cols-2 relative">
-        {/* Quick Actions */}
-        <Card className={dashboardCardClass}>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Zap className="w-4 h-4 text-amber-500" />
-              Quick Actions
-            </CardTitle>
-            <CardDescription>Common administrative tasks</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-3">
-              {quickActions.length ? quickActions.map((action) => {
-                const Icon = action.icon
-                return (
-                  <Link key={action.href} href={action.href}>
-                    <Button variant="outline" className="w-full h-auto py-3 flex-col gap-1">
-                      <Icon className={`w-5 h-5 ${action.className}`} />
-                      <span className="text-xs">{action.label}</span>
-                    </Button>
-                  </Link>
-                )
-              }) : (
-                <div className="col-span-2 rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-                  Your staff role has no quick actions assigned yet.
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Recent Activity */}
-        <Card className={dashboardCardClass}>
-          <CardHeader>
-            <CardTitle className="text-base">Recent Activity</CardTitle>
-            <CardDescription>Latest system events from audit log</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {recentActivitiesLoading ? (
-              <div className="space-y-3">
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <Skeleton className="h-8 w-8 rounded-full" />
-                    <div className="flex-1 space-y-2">
-                      <Skeleton className="h-4 w-full" />
-                      <Skeleton className="h-3 w-20" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : recentActivities.length === 0 ? (
-              <div className="py-8 text-center text-muted-foreground">
-                <Activity className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                <p>No recent activity</p>
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-[340px] overflow-y-auto">
-                {recentActivities.map((activity) => (
-                  <div
-                    key={activity.id}
-                    className="flex items-start gap-3 rounded-lg p-2.5 transition-colors hover:bg-muted/30"
-                  >
-                    <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary/10">
-                      <span className="text-xs font-bold text-primary">
-                        {activityInitial(activity)}
-                      </span>
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground truncate">
-                        {activityActor(activity)}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {activity.action_display || activity.action} - {activity.object_repr || activity.model_name}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {timeAgo(activity.timestamp)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-          <CardFooter className="pt-0">
-            {canOpenRoute("/admin/logs") && (
-              <Link href="/admin/logs" className="w-full">
-                <Button variant="ghost" size="sm" className="w-full text-muted-foreground">
-                  View all activity
-                  <ChevronRight className="w-4 h-4 ml-1" />
-                </Button>
-              </Link>
-            )}
-          </CardFooter>
-        </Card>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <DashboardQuickActions
+          canOpen={canOpenRoute}
+          loading={quickStatsLoading}
+          stats={quickStats ? {
+            customers: quickStats.total_customers,
+            routersTotal: quickStats.routers?.total_routers,
+            routersOffline: quickStats.routers?.offline_routers,
+            openTickets: quickStats.tickets?.open,
+            revenueToday: canViewRevenueDashboard ? quickStats.revenue?.today ?? quickStats.overview?.today_revenue : undefined,
+          } : undefined}
+        />
+        <DashboardActivityFeed
+          items={recentActivities}
+          loading={recentActivitiesLoading}
+          error={recentActivitiesError}
+          onRetry={fetchRecentActivity}
+          canOpen={canOpenRoute}
+          viewAllHref={canOpenRoute("/admin/logs") ? "/admin/logs" : null}
+        />
       </div>
     </div>
   )
@@ -1422,14 +1325,6 @@ function getStoredSessionStart(userLastLogin?: string | null): Date {
   }
 
   return parsed
-}
-
-function activityActor(activity: ActivityItem): string {
-  return activity.user_full_name || activity.user_email || activity.user__email || "System"
-}
-
-function activityInitial(activity: ActivityItem): string {
-  return activityActor(activity).charAt(0).toUpperCase() || "S"
 }
 
 function isPlatformSuperadminActivity(activity: Pick<ActivityItem, "actor_type" | "user_full_name">): boolean {
