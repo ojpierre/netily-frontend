@@ -638,6 +638,9 @@ export default function VouchersPage() {
             <AlertDialogTitle>Delete Voucher?</AlertDialogTitle>
             <AlertDialogDescription>
               This will permanently delete voucher <span className="font-mono font-bold">{selectedVoucher?.code}</span>. This cannot be undone.
+              {selectedVoucher?.status === 'USED' && (
+                <span className="block mt-2">This voucher was already used. Any active connection from it will continue until it expires.</span>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
