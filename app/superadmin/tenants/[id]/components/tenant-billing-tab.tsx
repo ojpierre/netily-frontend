@@ -1,197 +1,139 @@
-"use client";
+"use client"
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { AlertCircle, CalendarClock, Users, Wifi, Calculator, ReceiptText } from "lucide-react";
-import { format } from "date-fns";
+import React from "react"
+import { AlertOctagon, Calculator, CalendarClock, Info, ReceiptText, Users, Wifi } from "lucide-react"
+import type { Tenant } from "@/lib/superadmin-api"
+import { cx, fdate, Panel, Pill, StatTile, type Tone } from "./kit"
 
-// Assuming you have a types file, or you can just use `any` for rapid integration
-interface TenantBillingTabProps {
-  tenant: any; 
+/** Metered billing cycle as returned on the tenant detail endpoint. */
+type BillingCycle = {
+  cycle_id: string
+  status: "active" | "invoiced" | "paid" | string
+  start_date: string
+  end_date: string
+  raw_pppoe_count: number
+  snapshot_pppoe_price: string | number
+  snapshot_base_fee: string | number
+  snapshot_hotspot_share_pct: string | number
+  hotspot_revenue_accumulated: string | number
+  hotspot_share: string | number
+  pppoe_charge: string | number
+  total_charge: string | number
+  invoice_reference?: string | null
 }
 
-export function TenantBillingTab({ tenant }: TenantBillingTabProps) {
-  const cycle = tenant?.billing_cycle_details;
+const kes = (amount: string | number | null | undefined) =>
+  new Intl.NumberFormat("en-KE", { style: "currency", currency: "KES", maximumFractionDigits: 2 }).format(Number(amount) || 0)
 
-  // 1. Handle Missing Cycle (e.g., Trialing tenants who haven't paid yet)
-  if (!cycle) {
-    return (
-      <Alert className="mt-4 border-blue-500 bg-blue-50/50">
-        <CalendarClock className="h-4 w-4 text-blue-500" />
-        <AlertTitle className="text-blue-700 font-semibold">No Metered Cycle Active</AlertTitle>
-        <AlertDescription className="text-blue-600">
-          This tenant is currently in a free trial or has not initiated their first metered billing cycle.
-        </AlertDescription>
-      </Alert>
-    );
-  }
+const CYCLE: Record<string, [string, Tone]> = {
+  active: ["Running", "info"],
+  invoiced: ["Invoiced", "warn"],
+  paid: ["Paid", "good"],
+}
 
-  // Formatting helpers
-  const formatCurrency = (amount: string | number) => 
-    new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES' }).format(Number(amount));
-  
-  const formatDate = (dateString: string) => format(new Date(dateString), "MMM dd, yyyy");
-
-  // Determine Badge Colors using valid variants and Tailwind overrides
-  // Fixed: Replaced invalid variants 'warning' and 'success' with 'secondary' + Tailwind classes
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'active': 
-        return <Badge variant="secondary" className="bg-blue-500 text-white hover:bg-blue-600 border-transparent">ACTIVE</Badge>;
-      case 'invoiced': 
-        return <Badge variant="secondary" className="bg-amber-500 text-white hover:bg-amber-600 border-transparent">INVOICED</Badge>;
-      case 'paid': 
-        return <Badge variant="secondary" className="bg-emerald-500 text-white hover:bg-emerald-600 border-transparent">PAID</Badge>;
-      default: 
-        return <Badge variant="secondary">{status.toUpperCase()}</Badge>;
-    }
-  };
-
-  const isEstimated = cycle.status === 'active';
+export function TenantBillingTab({ tenant }: { tenant: Tenant & { billing_cycle_details?: BillingCycle | null } }) {
+  const cycle = tenant.billing_cycle_details
+  const lockedOut = tenant.status === "past_due" || tenant.status === "suspended"
 
   return (
-    <div className="space-y-6 mt-4">
-      
-      {/* 🔴 THE LOCKOUT ALERT */}
-      {(tenant.status === 'past_due' || tenant.status === 'suspended') && (
-        <Alert variant="destructive" className="border-red-600 bg-red-50">
-          <AlertCircle className="h-5 w-5" />
-          <AlertTitle className="text-lg font-bold">PAST DUE — Tenant Access Restricted</AlertTitle>
-          <AlertDescription className="text-red-700">
-            This tenant has been locked out of the dashboard by the TrialGuard middleware. 
-            They must settle Invoice <strong>{cycle.invoice_reference || "Pending"}</strong> to restore platform access.
-          </AlertDescription>
-        </Alert>
+    <div className="space-y-4">
+      {lockedOut && (
+        <div role="alert" className="flex gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-4">
+          <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-red-400" aria-hidden />
+          <div className="text-sm">
+            <p className="font-semibold text-red-200">Dashboard access is blocked</p>
+            <p className="mt-1 text-red-200/80">
+              This tenant is {tenant.status === "past_due" ? "past due" : "suspended"}, so their staff cannot sign in.
+              {cycle?.invoice_reference
+                ? <> Access returns once invoice <span className="font-[ui-monospace,SFMono-Regular,Menlo,Consolas,monospace] font-semibold text-red-100">{cycle.invoice_reference}</span> is paid.</>
+                : " Access returns once the outstanding balance is paid or the tenant is reactivated."}
+            </p>
+          </div>
+        </div>
       )}
 
-      {/* 📊 LEVEL 1: TOP SUMMARY BAR */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        {/* Card 1: Cycle Identity */}
-        <Card className="shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Current Cycle</CardTitle>
-            <CalendarClock className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-lg font-bold">
-              {formatDate(cycle.start_date)} - {formatDate(cycle.end_date)}
-            </div>
-            <div className="flex items-center gap-2 mt-1">
-              {getStatusBadge(cycle.status)}
-              <span className="text-xs text-muted-foreground truncate">ID: {cycle.cycle_id.split('-')[0]}</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Card 2: PPPoE Count */}
-        <Card className="shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Unique PPPoE Clients</CardTitle>
-            <Users className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{cycle.raw_pppoe_count} Users</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Billed at {formatCurrency(cycle.snapshot_pppoe_price)} / active user
+      {!cycle ? (
+        <div className="flex gap-3 rounded-2xl border border-sky-500/25 bg-sky-500/10 p-4">
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" aria-hidden />
+          <div className="text-sm">
+            <p className="font-semibold text-sky-100">No metered billing cycle yet</p>
+            <p className="mt-1 text-sky-100/80">
+              The tenant is on a trial or a fixed plan, or has not started their first metered cycle. Subscription payments are on the Overview tab.
             </p>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatTile
+              label="Current cycle"
+              icon={CalendarClock}
+              value={<span className="text-lg">{fdate(cycle.start_date, { day: "numeric", month: "short" })} – {fdate(cycle.end_date)}</span>}
+              foot={<><Pill tone={(CYCLE[cycle.status] ?? [cycle.status, "neutral"])[1]} dot>{(CYCLE[cycle.status] ?? [cycle.status])[0]}</Pill><span className="font-[ui-monospace,SFMono-Regular,Menlo,Consolas,monospace]">#{cycle.cycle_id.split("-")[0]}</span></>}
+            />
+            <StatTile
+              label="PPPoE clients billed"
+              icon={Users}
+              value={Number(cycle.raw_pppoe_count).toLocaleString("en-KE")}
+              foot={`${kes(cycle.snapshot_pppoe_price)} per active client`}
+            />
+            <StatTile
+              label="Hotspot revenue share"
+              icon={Wifi}
+              value={kes(cycle.hotspot_share)}
+              foot={`${cycle.snapshot_hotspot_share_pct}% of ${kes(cycle.hotspot_revenue_accumulated)} collected`}
+            />
+            <StatTile
+              featured
+              label={cycle.status === "active" ? "Estimated total so far" : "Invoiced total"}
+              icon={Calculator}
+              value={kes(cycle.total_charge)}
+              foot={cycle.invoice_reference
+                ? <span className="flex items-center gap-1"><ReceiptText className="h-3 w-3" aria-hidden />Invoice {cycle.invoice_reference}</span>
+                : "Invoice is raised when the cycle ends"}
+            />
+          </div>
 
-        {/* Card 3: Hotspot Share */}
-        <Card className="shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Netily Hotspot Share</CardTitle>
-            <Wifi className="h-4 w-4 text-amber-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(cycle.hotspot_share)}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {cycle.snapshot_hotspot_share_pct}% of {formatCurrency(cycle.hotspot_revenue_accumulated)} accumulated
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Card 4: The Bottom Line */}
-        <Card className="shadow-sm bg-slate-50 dark:bg-slate-900 border-slate-200">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-slate-700 dark:text-slate-300">
-              {isEstimated ? "Current Estimated Total" : "Final Invoiced Total"}
-            </CardTitle>
-            <Calculator className="h-4 w-4 text-slate-700 dark:text-slate-300" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-black text-slate-900 dark:text-white">
-              {formatCurrency(cycle.total_charge)}
+          <Panel title="How this cycle is charged" icon={Calculator} description="The exact formula behind the invoice, so any figure can be checked.">
+            <div className="-mx-5 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-y border-slate-800 bg-slate-950/40 text-left">
+                    {["Component", "Rule", "Amount"].map((h, i) => (
+                      <th key={h} scope="col" className={cx("px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500", i === 2 && "text-right")}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/80 text-slate-200">
+                  <tr>
+                    <th scope="row" className="px-5 py-3 text-left font-medium text-white">Platform base licence</th>
+                    <td className="px-5 py-3 text-slate-400">Fixed monthly fee</td>
+                    <td className="px-5 py-3 text-right font-[ui-monospace,SFMono-Regular,Menlo,Consolas,monospace] tabular-nums">{kes(cycle.snapshot_base_fee)}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="px-5 py-3 text-left font-medium text-white">Active PPPoE clients</th>
+                    <td className="px-5 py-3 text-slate-400">{Number(cycle.raw_pppoe_count).toLocaleString("en-KE")} clients × {kes(cycle.snapshot_pppoe_price)}</td>
+                    <td className="px-5 py-3 text-right font-[ui-monospace,SFMono-Regular,Menlo,Consolas,monospace] tabular-nums">{kes(cycle.pppoe_charge)}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="px-5 py-3 text-left font-medium text-white">Hotspot revenue share</th>
+                    <td className="px-5 py-3 text-slate-400">{cycle.snapshot_hotspot_share_pct}% of {kes(cycle.hotspot_revenue_accumulated)}</td>
+                    <td className="px-5 py-3 text-right font-[ui-monospace,SFMono-Regular,Menlo,Consolas,monospace] tabular-nums">{kes(cycle.hotspot_share)}</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr className="border-t-2 border-slate-700 bg-slate-950/40">
+                    <th scope="row" colSpan={2} className="px-5 py-3.5 text-left text-base font-semibold text-white">
+                      {cycle.status === "active" ? "Estimated total due" : "Total due"}
+                    </th>
+                    <td className="px-5 py-3.5 text-right font-[ui-monospace,SFMono-Regular,Menlo,Consolas,monospace] text-base font-bold tabular-nums text-white">{kes(cycle.total_charge)}</td>
+                  </tr>
+                </tfoot>
+              </table>
             </div>
-            {cycle.invoice_reference ? (
-              <p className="text-xs text-emerald-600 font-medium mt-1 flex items-center gap-1">
-                <ReceiptText className="h-3 w-3" /> Inv Ref: {cycle.invoice_reference}
-              </p>
-            ) : (
-              <p className="text-xs text-muted-foreground mt-1 italic">
-                Invoice generated at cycle end
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 🧮 LEVEL 2: THE CHARGE BREAKDOWN TABLE */}
-      <Card className="shadow-sm">
-        <CardHeader>
-          <CardTitle>Metered Charge Breakdown</CardTitle>
-          <CardDescription>The exact, auditable formula used to calculate this cycle's invoice.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader className="bg-slate-50 dark:bg-slate-900">
-              <TableRow>
-                <TableHead className="w-[200px]">Component</TableHead>
-                <TableHead>Business Rule Formula</TableHead>
-                <TableHead className="text-right">Final Amount</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {/* Base Fee */}
-              <TableRow>
-                <TableCell className="font-medium">Platform Base License</TableCell>
-                <TableCell className="text-muted-foreground">Fixed Base Fee</TableCell>
-                <TableCell className="text-right font-mono">{formatCurrency(cycle.snapshot_base_fee)}</TableCell>
-              </TableRow>
-              
-              {/* PPPoE */}
-              <TableRow>
-                <TableCell className="font-medium">Active PPPoE Clients</TableCell>
-                <TableCell className="text-muted-foreground">
-                  {cycle.raw_pppoe_count} true active users × {formatCurrency(cycle.snapshot_pppoe_price)}
-                </TableCell>
-                <TableCell className="text-right font-mono">{formatCurrency(cycle.pppoe_charge)}</TableCell>
-              </TableRow>
-              
-              {/* Hotspot */}
-              <TableRow>
-                <TableCell className="font-medium">Hotspot Revenue Share</TableCell>
-                <TableCell className="text-muted-foreground">
-                  {cycle.snapshot_hotspot_share_pct}% of {formatCurrency(cycle.hotspot_revenue_accumulated)}
-                </TableCell>
-                <TableCell className="text-right font-mono">{formatCurrency(cycle.hotspot_share)}</TableCell>
-              </TableRow>
-            </TableBody>
-            {/* Total Footer */}
-            <TableBody>
-              <TableRow className="bg-slate-50 dark:bg-slate-900 hover:bg-slate-50 border-t-2">
-                <TableCell className="font-bold text-lg">Total Due</TableCell>
-                <TableCell></TableCell>
-                <TableCell className="text-right font-black text-lg">{formatCurrency(cycle.total_charge)}</TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
+          </Panel>
+        </>
+      )}
     </div>
-  );
+  )
 }

@@ -4,10 +4,10 @@ import React, { useEffect, useState } from "react"
 import { BellRing, Mail, Phone } from "lucide-react"
 import { superadminApi } from "@/lib/superadmin-api"
 import { formatPhoneDisplay, type NotificationContact } from "@/lib/notification-contacts"
+import { Bone, EmptyState, Panel, Pill } from "./kit"
 
-const card = "rounded-2xl border border-[#e8e2d9] bg-[#fcfaf7] text-[#23251d]"
-
-export function TenantNotificationContactsCard({ tenantId }: { tenantId: string }) {
+/** Who receives this tenant's renewal reminders and product updates (read-only). */
+export function TenantNotificationContactsCard({ tenantId, className }: { tenantId: string; className?: string }) {
   const [contacts, setContacts] = useState<NotificationContact[] | null>(null)
   const [error, setError] = useState(false)
 
@@ -23,34 +23,43 @@ export function TenantNotificationContactsCard({ tenantId }: { tenantId: string 
   }, [tenantId])
 
   return (
-    <div className={`${card} p-5`}>
-      <h3 className="flex items-center gap-2 text-sm font-semibold">
-        <BellRing className="h-4 w-4 text-[#d9702f]" aria-hidden />
-        Notification contacts
-      </h3>
+    <Panel
+      className={className}
+      title="Notification contacts"
+      icon={BellRing}
+      description="Who gets renewal reminders and product updates. The tenant manages this list."
+    >
       {error ? (
-        <p className="mt-3 text-sm text-red-700">Could not load notification contacts.</p>
+        <p className="text-sm text-red-300">Could not load notification contacts.</p>
       ) : contacts === null ? (
-        <p className="mt-3 text-sm text-[#6f6a5d]">Loading...</p>
+        <div className="space-y-2">{[0, 1].map((i) => <Bone key={i} className="h-10" />)}</div>
       ) : contacts.length === 0 ? (
-        <p className="mt-3 text-sm text-[#6f6a5d]">No contacts on file.</p>
+        <EmptyState icon={BellRing} title="No contacts on file">Reminders go to the company admin only.</EmptyState>
       ) : (
-        <ul className="mt-3 divide-y divide-[#eee8df]">
-          {contacts.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-sm">
-              <span className="flex min-w-0 items-center gap-2">
-                {c.kind === "phone" ? <Phone className="h-3.5 w-3.5 shrink-0 text-[#6f6a5d]" aria-hidden /> : <Mail className="h-3.5 w-3.5 shrink-0 text-[#6f6a5d]" aria-hidden />}
-                <span className="break-all font-medium">{c.kind === "phone" ? formatPhoneDisplay(c.value) : c.value}</span>
-                {c.is_default && <span className="rounded bg-[#f0ebe3] px-1.5 py-0.5 font-mono text-[10px] uppercase">Default</span>}
-                {c.label && <span className="text-[#6f6a5d]">{c.label}</span>}
-              </span>
-              <span className="text-xs text-[#6f6a5d]">
-                {[c.receives_billing && "Renewals", c.receives_updates && "Updates"].filter(Boolean).join(" · ") || "Muted"}
-              </span>
-            </li>
-          ))}
+        <ul className="divide-y divide-slate-800/80">
+          {contacts.map((c) => {
+            const Icon = c.kind === "phone" ? Phone : Mail
+            const channels = [c.receives_billing && "Renewals", c.receives_updates && "Updates"].filter(Boolean) as string[]
+            return (
+              <li key={c.id} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-slate-800 text-slate-400">
+                  <Icon className="h-3.5 w-3.5" aria-hidden />
+                  <span className="sr-only">{c.kind === "phone" ? "Phone" : "Email"}</span>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-slate-100">
+                    <span className="break-all">{c.kind === "phone" ? formatPhoneDisplay(c.value) : c.value}</span>
+                    {c.is_default && <Pill tone="accent">Default</Pill>}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    {c.label ? `${c.label} · ` : ""}{channels.length ? channels.join(" and ") : "Muted"}
+                  </p>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
-    </div>
+    </Panel>
   )
 }
