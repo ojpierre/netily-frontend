@@ -1,5 +1,5 @@
 import { superadminApi, type ShopSettings } from "@/lib/superadmin-api"
-import type { AdminCategory, AdminOrder, AdminProduct, Page, ShopStats } from "./types"
+import type { AdminCategory, AdminOrder, AdminProduct, Page, ShopStats, StarterCatalogImport, StarterCatalogStatus } from "./types"
 
 /** Everything the console needs from the backend. The console takes this as a prop so it can run without a server. */
 export interface ShopAdminApi {
@@ -19,6 +19,9 @@ export interface ShopAdminApi {
   updateCategory(id: number, data: Record<string, unknown>): Promise<AdminCategory>
   deleteCategory(id: number): Promise<void>
   uploadImage(file: File, onProgress?: (percent: number) => void): Promise<{ url: string }>
+  /** Optional, so a console without a backend can leave the starter catalogue out. */
+  getStarterCatalog?(): Promise<StarterCatalogStatus>
+  importStarterCatalog?(): Promise<StarterCatalogImport>
 }
 
 const qs = (params: Record<string, string>) => {
@@ -44,6 +47,8 @@ export const shopAdminApi: ShopAdminApi = {
   updateCategory: (id, data) => superadminApi.shopRequest(`/shop/admin/categories/${id}/`, json("PATCH", data)),
   deleteCategory: (id) => superadminApi.deleteShopCategory(id),
   uploadImage: (file, onProgress) => superadminApi.uploadShopImage(file, onProgress),
+  getStarterCatalog: () => superadminApi.shopRequest("/shop/admin/catalog/"),
+  importStarterCatalog: () => superadminApi.shopRequest("/shop/admin/catalog/", json("POST", {})),
 }
 
 /** Loads every page of the product list (the API caps page_size at 200). */
