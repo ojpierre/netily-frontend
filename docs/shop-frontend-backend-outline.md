@@ -1,5 +1,7 @@
 # Netily Shop Frontend Backend Outline
 
+> **Out of date (December 2026).** This outline describes the earlier preview stage, when products and offers lived in browser storage. The shop now runs on the live API. Use [shop-frontend-guide.md](shop-frontend-guide.md) instead.
+
 This document explains what the current shop frontend already covers and what the backend needs to provide so the shop can move from preview data to production data.
 
 ## Current Frontend Routes
