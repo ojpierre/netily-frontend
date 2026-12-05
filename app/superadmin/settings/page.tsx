@@ -9,6 +9,7 @@ import {
   Clock,
   Mail,
   Smartphone,
+  Paintbrush,
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -17,6 +18,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "sonner"
 import { superadminApi } from "@/lib/superadmin-api"
+import { SuperadminThemeCards } from "../superadmin-theme"
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Record<string, any>>({})
@@ -88,6 +90,22 @@ export default function SettingsPage() {
           Save Settings
         </Button>
       </div>
+
+      {/* Appearance: saved in this browser, applies instantly, no Save needed */}
+      <Card className="bg-slate-900 border-slate-800">
+        <CardHeader>
+          <CardTitle className="text-white text-base flex items-center gap-2">
+            <Paintbrush className="w-4 h-4 text-violet-400" />
+            Appearance
+          </CardTitle>
+          <p className="text-sm text-slate-400">
+            Choose a theme for the superadmin. It applies straight away and is remembered on this browser.
+          </p>
+        </CardHeader>
+        <CardContent>
+          <SuperadminThemeCards />
+        </CardContent>
+      </Card>
 
       {/* Automation */}
       <Card className="bg-slate-900 border-slate-800">

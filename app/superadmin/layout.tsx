@@ -59,6 +59,7 @@ import { Badge } from "@/components/ui/badge"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { safeStorage } from "@/lib/safe-storage"
 import { InternetilyLogo } from "@/components/internetily-logo"
+import { SuperadminThemeMenu, SuperadminThemeProvider } from "./superadmin-theme"
 
 // ── Navigation ──
 
@@ -214,7 +215,7 @@ function SuperAdminLayoutContent({ children }: { children: React.ReactNode }) {
 
   if (loading || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950">
+      <div className="dark min-h-screen flex items-center justify-center bg-slate-950">
         <div className="flex flex-col items-center gap-4">
           <div className="w-12 h-12 rounded-full border-4 border-violet-500 border-t-transparent animate-spin" />
           <p className="text-slate-400">{loading ? "Loading Superadmin…" : "Checking authentication…"}</p>
@@ -250,7 +251,7 @@ function SuperAdminLayoutContent({ children }: { children: React.ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-slate-950 text-slate-100">
+      <div className="dark min-h-screen bg-slate-950 text-slate-100">
         {/* Mobile overlay */}
         {sidebarOpen && (
           <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] lg:hidden" onClick={() => setSidebarOpen(false)} />
@@ -447,6 +448,7 @@ function SuperAdminLayoutContent({ children }: { children: React.ReactNode }) {
             </nav>
 
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              <SuperadminThemeMenu />
               <Button asChild variant="ghost" className="h-10 min-w-10 gap-2 px-2.5 text-slate-200 hover:bg-slate-800 hover:text-white">
                 <Link href="/admin/brand-guide" aria-label="Open brand guide" title="Brand guide">
                   <Palette className="h-4 w-4" aria-hidden="true" />
@@ -512,7 +514,9 @@ function SuperAdminLayoutContent({ children }: { children: React.ReactNode }) {
 export default function SuperAdminLayout({ children }: { children: React.ReactNode }) {
   return (
     <SuperAdminAuthProvider>
-      <SuperAdminLayoutContent>{children}</SuperAdminLayoutContent>
+      <SuperadminThemeProvider>
+        <SuperAdminLayoutContent>{children}</SuperAdminLayoutContent>
+      </SuperadminThemeProvider>
     </SuperAdminAuthProvider>
   )
 }
