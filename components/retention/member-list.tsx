@@ -503,7 +503,7 @@ function FilterSelect({
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="all">All {label.toLowerCase()}s</SelectItem>
-        {options.map((o) => (
+        {options.filter((o) => o.trim().length > 0).map((o) => (
           <SelectItem key={o} value={o}>{o}</SelectItem>
         ))}
       </SelectContent>
