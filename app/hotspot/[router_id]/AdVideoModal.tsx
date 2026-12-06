@@ -14,6 +14,7 @@ function AutoCompleteImage({ onComplete }: { onComplete: () => void }) {
 
 interface AdVideoModalProps {
   availableAd: HotspotAd | null
+  hasReward?: boolean
   adVideoCountdown: number
   adCompleted: boolean
   adGranting: boolean
@@ -27,6 +28,7 @@ interface AdVideoModalProps {
 
 export default function AdVideoModal({
   availableAd,
+  hasReward = true,
   adVideoCountdown,
   adCompleted,
   adGranting,
@@ -96,19 +98,19 @@ export default function AdVideoModal({
         )}
 
         {/* Skip button only after video ends (before granting) */}
-        {adCompleted && !adGranting && !adError && (
+        {hasReward && adCompleted && !adGranting && !adError && (
           <div className="absolute bottom-8 left-4 right-4 text-center">
             <p className="text-white text-sm opacity-70">Activating your free internet...</p>
           </div>
         )}
 
-        {/* "No thanks" — only before video starts */}
-        {adVideoCountdown === 0 && !adCompleted && (
+        {/* Close: always available for no-reward ads; rewarded ads keep the old rule */}
+        {(!hasReward || (adVideoCountdown === 0 && !adCompleted)) && (
           <button
             onClick={onClose}
             className="absolute top-4 left-4 text-white/50 hover:text-white text-xs px-2 py-1 rounded"
           >
-            ✕ No thanks
+            {hasReward ? "✕ No thanks" : "✕ Close"}
           </button>
         )}
       </div>

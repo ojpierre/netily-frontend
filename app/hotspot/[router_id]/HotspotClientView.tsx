@@ -1536,6 +1536,11 @@ export default function HotspotClientView({
 
   const handleAdComplete = async () => {
     if (!availableAd || adGranting) return
+    // No-reward ad: nothing to grant, just close the player
+    if (!(availableAd.reward_enabled && availableAd.reward_minutes > 0)) {
+      setShowAdModal(false)
+      return
+    }
     setAdCompleted(true)
     setAdGranting(true)
     setAdError(null)
@@ -2075,28 +2080,44 @@ export default function HotspotClientView({
           </button>
           )}
 
-          {/* Free Ad-Sponsored Access */}
-          {availableAd && availableAd.reward_enabled && availableAd.reward_minutes > 0 && (
-            <button
-              type="button"
-              onClick={() => { setShowAdModal(true); setAdCompleted(false); setAdError(null) }}
-              className={`w-full mb-4 flex items-center justify-between px-4 py-3.5 rounded-xl border-2 border-dashed border-green-400 bg-green-50 hover:bg-green-100 transition-all group ${bo(9)}`}
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-green-500 flex items-center justify-center flex-shrink-0">
-                  <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M8 5v14l11-7z"/>
-                  </svg>
+          {/* Ad: rewarded (free WiFi) or plain sponsored (no reward) */}
+          {availableAd && (
+            availableAd.reward_enabled && availableAd.reward_minutes > 0 ? (
+              <button
+                type="button"
+                onClick={() => { setShowAdModal(true); setAdCompleted(false); setAdError(null) }}
+                className={`w-full mb-4 flex items-center justify-between px-4 py-3.5 rounded-xl border-2 border-dashed border-green-400 bg-green-50 hover:bg-green-100 transition-all group ${bo(9)}`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-full bg-green-500 flex items-center justify-center flex-shrink-0">
+                    <svg className="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M8 5v14l11-7z"/>
+                    </svg>
+                  </div>
+                  <div className="text-left">
+                    <p className="text-sm font-semibold text-green-800">Watch a short Ad — Get {availableAd.reward_minutes} Min FREE</p>
+                    <p className="text-xs text-green-600">No payment needed. Just watch the short ad.</p>
+                  </div>
                 </div>
-                <div className="text-left">
-                  <p className="text-sm font-semibold text-green-800">Watch a 15s Ad — Get {availableAd.reward_minutes} Min FREE</p>
-                  <p className="text-xs text-green-600">No payment needed. Just watch the short ad.</p>
+                <svg className="w-5 h-5 text-green-500 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7"/>
+                </svg>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => { setShowAdModal(true); setAdCompleted(false); setAdError(null) }}
+                className={`w-full mb-4 flex items-center justify-between px-4 py-3 rounded-xl border ${theme.planBorder} ${theme.planBg} hover:opacity-90 transition-all group ${bo(9)}`}
+              >
+                <div className="flex items-center gap-3 text-left">
+                  <Megaphone className={`w-5 h-5 flex-shrink-0 ${theme.annIcon}`} />
+                  <div>
+                    <p className={`text-sm font-semibold ${theme.planTitle}`}>{availableAd.name}</p>
+                    <p className={`text-xs ${theme.mutedText}`}>Sponsored · Tap to view</p>
+                  </div>
                 </div>
-              </div>
-              <svg className="w-5 h-5 text-green-500 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7"/>
-              </svg>
-            </button>
+              </button>
+            )
           )}
 
           {/* ── FREE TRIAL SECTION ── */}
@@ -2538,6 +2559,7 @@ export default function HotspotClientView({
       {showAdModal && availableAd && (
         <AdVideoModal
           availableAd={availableAd}
+          hasReward={availableAd.reward_enabled && availableAd.reward_minutes > 0}
           adVideoCountdown={adVideoCountdown}
           adCompleted={adCompleted}
           adGranting={adGranting}
