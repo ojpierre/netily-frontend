@@ -3,8 +3,9 @@
 // Client state for the Retention Studio. Every mutator is async and returns a
 // small result object, so swapping the internals for real API calls later
 // (POST /retention/gifts, /messages, /chase ...) does not touch the UI.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { giftCost, kes, renderTemplate, smsMeta } from "./format"
+import { retentionRequest } from "./api"
 import type {
   ActivityEntry,
   Campaign,
@@ -22,9 +23,11 @@ import type {
 
 let uid = 0
 const nid = (p: string) => `${p}-${Date.now().toString(36)}-${++uid}`
+const emptyStats = () => ({ retentionRate: 0, retentionDelta: 0, winbacks: 0, recovered: 0, sparkRetention: [], sparkAtRisk: [], sparkExpired: [], sparkWinbacks: [], sparkChase: [] })
 
 export interface RetentionStore {
   loading: boolean
+  loadError: string | null
   config: RetentionConfig
   members: Member[]
   chase: ChaseItem[]
@@ -51,19 +54,22 @@ export function useRetentionStore(build: () => RetentionDataset, fallbackConfig:
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [playbooks, setPlaybooks] = useState<Playbook[]>([])
   const [activity, setActivity] = useState<ActivityEntry[]>([])
-  const buildRef = useRef(build)
-
+  const [loadError, setLoadError] = useState<string | null>(null)
   useEffect(() => {
-    const t = setTimeout(() => {
-      const d = buildRef.current()
-      setDataset(d)
-      setChase(d.chase)
-      setCampaigns(d.campaigns)
-      setPlaybooks(d.playbooks)
-      setActivity(d.activity)
-    }, delayMs)
-    return () => clearTimeout(t)
-  }, [delayMs])
+    let cancelled = false
+    retentionRequest<Omit<RetentionDataset, "config"> & { staff: RetentionConfig["staff"] }>("dataset/")
+      .then((data) => {
+        if (cancelled) return
+        const d = { ...data, config: { ...fallbackConfig, staff: data.staff } } as RetentionDataset
+        setLoadError(null); setDataset(d); setChase(d.chase); setCampaigns(d.campaigns); setPlaybooks(d.playbooks); setActivity(d.activity)
+      })
+      .catch((error) => {
+        if (cancelled) return
+        setLoadError(error instanceof Error ? error.message : "Could not load retention data.")
+        setDataset({ config: fallbackConfig, members: [], chase: [], campaigns: [], playbooks: [], activity: [], periodStats: { 30: emptyStats(), 90: emptyStats() } })
+      })
+    return () => { cancelled = true }
+  }, [fallbackConfig])
 
   const members = useMemo(() => dataset?.members ?? [], [dataset])
   const config = dataset?.config ?? fallbackConfig
@@ -85,8 +91,9 @@ export function useRetentionStore(build: () => RetentionDataset, fallbackConfig:
         const m = byId.get(id)
         if (m) cost += giftCost(g, input.amount, m)
       }
-      log(ids.map((id) => ({ memberId: id, kind: "gift", text: `Gifted ${g.phrase(input.amount)}${input.note ? ` ("${input.note}")` : ""}` })))
-      return { count: ids.length, cost }
+      const applied = await retentionRequest<{ count: number }>("gifts/", { method: "POST", body: JSON.stringify({ memberIds: ids, giftId: input.giftId, amount: input.amount, note: input.note, notify: input.notify }) })
+      log(ids.map((id) => ({ memberId: id, kind: "gift", text: `${g.phrase(input.amount)} applied${input.note ? ` ("${input.note}")` : ""}` })))
+      return { count: applied.count, cost }
     },
     [byId, config.gifts, log],
   )
@@ -100,43 +107,34 @@ export function useRetentionStore(build: () => RetentionDataset, fallbackConfig:
         if (input.channel === "sms") cost += smsMeta(text).segments * config.smsCostKes
       }
       const scheduled = !!input.scheduleAt
+      if (scheduled) throw new Error("Scheduled messages are not enabled in Retention Hub yet. Send now or create a campaign.")
+      const result = await retentionRequest<{ count: number; failed: number; cost: number; sentMemberIds: string[] }>("messages/", { method: "POST", body: JSON.stringify({
+        channel: input.channel, subject: input.subject, messages: ids.map((memberId) => ({ memberId, body: renderTemplate(input.body, byId.get(memberId), config) })),
+      }) })
       log(
-        ids.map((id) => ({
+        result.sentMemberIds.map((id) => ({
           memberId: id,
           kind: input.channel,
           text: `${scheduled ? "Scheduled" : "Sent"} ${input.channel.toUpperCase()}: "${renderTemplate(input.body, byId.get(id), config).slice(0, 80)}..."`,
         })),
       )
-      return { count: ids.length, cost, scheduled }
+      return { count: result.count, cost: input.channel === "sms" ? result.cost : cost, scheduled }
     },
     [byId, config, log],
   )
 
   const addToChase: RetentionStore["addToChase"] = useCallback(
     async (ids, input) => {
-      const existing = new Set(chase.filter((c) => c.status !== "won" && c.status !== "lost").map((c) => c.memberId))
-      const fresh = ids.filter((id) => !existing.has(id) && byId.has(id))
-      const items: ChaseItem[] = fresh.map((id) => ({
-        id: nid("ch"),
-        memberId: id,
-        status: "todo",
-        goal: input.goal,
-        ownerId: input.ownerId,
-        due: input.due,
-        note: input.note,
-        value: byId.get(id)!.monthlyValue,
-        lastTouchAt: null,
-        log: [],
-      }))
-      setChase((prev) => [...items, ...prev])
-      log(fresh.map((id) => ({ memberId: id, kind: "chase", text: `Added to ${config.chaseTitle.toLowerCase()}${input.note ? `: ${input.note}` : ""}` })))
-      return { added: fresh.length, skipped: ids.length - fresh.length }
+      const result = await retentionRequest<{ added: number; skipped: number; items: ChaseItem[] }>("chase/", { method: "POST", body: JSON.stringify({ memberIds: ids, ...input }) })
+      setChase((prev) => [...result.items, ...prev])
+      return { added: result.added, skipped: result.skipped }
     },
-    [byId, chase, config.chaseTitle, log],
+    [],
   )
 
   const moveChase: RetentionStore["moveChase"] = useCallback(
     async (chaseId, status) => {
+      await retentionRequest(`chase/${chaseId}/`, { method: "PATCH", body: JSON.stringify({ status }) })
       setChase((prev) =>
         prev.map((c) =>
           c.id === chaseId
@@ -155,6 +153,7 @@ export function useRetentionStore(build: () => RetentionDataset, fallbackConfig:
 
   const logNote: RetentionStore["logNote"] = useCallback(
     async (chaseId, text) => {
+      await retentionRequest(`chase/${chaseId}/`, { method: "PATCH", body: JSON.stringify({ note: text }) })
       const item = chase.find((c) => c.id === chaseId)
       setChase((prev) =>
         prev.map((c) => (c.id === chaseId ? { ...c, lastTouchAt: Date.now(), log: [...c.log, { at: Date.now(), text, by: me }] } : c)),
@@ -164,33 +163,28 @@ export function useRetentionStore(build: () => RetentionDataset, fallbackConfig:
     [chase, log, me],
   )
 
-  const addNote: RetentionStore["addNote"] = useCallback(async (memberId, text) => log([{ memberId, kind: "note", text }]), [log])
+  const addNote: RetentionStore["addNote"] = useCallback(async (memberId, text) => {
+    await retentionRequest("activity/", { method: "POST", body: JSON.stringify({ memberIds: [memberId], kind: "note", text }) })
+    log([{ memberId, kind: "note", text }])
+  }, [log])
 
   const removeChase: RetentionStore["removeChase"] = useCallback(async (chaseId) => {
+    await retentionRequest(`chase/${chaseId}/`, { method: "DELETE" })
     setChase((prev) => prev.filter((c) => c.id !== chaseId))
   }, [])
 
   const togglePlaybook: RetentionStore["togglePlaybook"] = useCallback(async (id, enabled) => {
+    await retentionRequest(`playbooks/${id}/`, { method: "PATCH", body: JSON.stringify({ enabled }) })
     setPlaybooks((prev) => prev.map((p) => (p.id === id ? { ...p, enabled } : p)))
   }, [])
 
   const createCampaign: RetentionStore["createCampaign"] = useCallback(
     async (d) => {
       const g = config.gifts.find((x) => x.id === d.giftId)
-      const c: Campaign = {
-        id: nid("cmp"),
-        name: d.name,
-        segmentId: d.segmentId,
-        channel: d.channel,
-        offer: g ? g.phrase(d.giftAmount) : "None",
-        status: d.scheduleAt ? "scheduled" : "running",
-        sent: d.scheduleAt ? 0 : d.audience,
-        responded: 0,
-        renewed: 0,
-        recovered: 0,
-        cost: d.estCost + d.revenueCost,
-        startedDaysAgo: d.scheduleAt ? -Math.max(1, Math.round((d.scheduleAt - Date.now()) / 86_400_000)) : 0,
-      }
+      const c: Campaign = await retentionRequest("campaigns/", { method: "POST", body: JSON.stringify({
+        name: d.name, segmentId: d.segmentId, channel: d.channel, offer: g ? g.phrase(d.giftAmount) : "None", body: d.body,
+        scheduleAt: d.scheduleAt, audience: d.audience, cost: d.estCost + d.revenueCost,
+      }) })
       setCampaigns((prev) => [c, ...prev])
       return c
     },
@@ -204,6 +198,7 @@ export function useRetentionStore(build: () => RetentionDataset, fallbackConfig:
 
   return {
     loading: !dataset,
+    loadError,
     config,
     members,
     chase,

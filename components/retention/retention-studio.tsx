@@ -30,7 +30,7 @@ export function RetentionStudio({
   fallbackConfig: RetentionConfig
 }) {
   const store = useRetentionStore(build, fallbackConfig)
-  const { config, members, loading } = store
+  const { config, members, loading, loadError } = store
   const [tab, setTab] = useState<Tab>("segments")
   const [period, setPeriod] = useState<PeriodDays>(30)
   const [segmentId, setSegmentId] = useState(config.segments[0].id)
@@ -82,7 +82,7 @@ export function RetentionStudio({
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{config.title}</h1>
             <span className="rounded-full border border-dashed border-border bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-              Demo data
+              Live tenant data
             </span>
           </div>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground sm:text-base">{config.subtitle}</p>
@@ -112,6 +112,7 @@ export function RetentionStudio({
       </header>
 
       <KpiStrip loading={loading} config={config} members={members} stats={store.dataset?.periodStats[period]} period={period} chaseCount={activeChase.length} />
+      {loadError && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">Retention data could not be loaded: {loadError}</div>}
 
       {/* Tabs */}
       <div role="tablist" aria-label="Retention workspace" className="flex gap-1 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
