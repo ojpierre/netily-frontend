@@ -567,6 +567,8 @@ export default function UsersPage() {
 
   const [expiredUsers, setExpiredUsers] = useState<User[]>([])
   const [expiredUsersLoading, setExpiredUsersLoading] = useState(false)
+  const [expiringUsers, setExpiringUsers] = useState<User[]>([])
+  const [expiringUsersLoading, setExpiringUsersLoading] = useState(false)
 
   const [onlineMap, setOnlineMap] = useState<Record<string, { usage: string; ip: string; mac: string; router_ip: string }>>({})
   const [onlineMapLoading, setOnlineMapLoading] = useState(false)
@@ -902,6 +904,67 @@ export default function UsersPage() {
     }
   }
 
+  const loadExpiringUsersFromRADIUS = async () => {
+    if (expiringUsersLoading) return
+    try {
+      setExpiringUsersLoading(true)
+      const first = await adminApi.getRADIUSCredentials({
+        page_size: "100", page: "1", expiring_days: "7",
+      })
+      let all = [...(first.results || [])]
+      const pages = Math.ceil((first.count || 0) / 100)
+      if (pages > 1) {
+        const rest = await Promise.all(
+          Array.from({ length: pages - 1 }, (_, i) =>
+            adminApi.getRADIUSCredentials({ page_size: "100", page: String(i + 2), expiring_days: "7" })
+          )
+        )
+        for (const r of rest) all = all.concat(r.results || [])
+      }
+      setExpiringUsers(all.map((cred: any): User => ({
+        id: cred.customer_code || `CRED-${cred.id}`,
+        customerId: parseInt(String(cred.customer)),
+        serviceId: null,
+        billingAccountNumber: undefined,
+        name: cred.customer_name || "Unknown",
+        email: "",
+        phone: cred.customer_phone || "",
+        location: "",
+        status: "active",
+        serviceStatus: "ACTIVE",
+        connectionStatus: "offline",
+        type: "pppoe",
+        plan: cred.current_plan_name || cred.profile_name || "No Plan",
+        planPrice: cred.current_plan_price ? parseFloat(cred.current_plan_price) : 0,
+        joinedDate: cred.created_at || new Date().toISOString(),
+        expiryDate: cred.expiration_date || "",
+        lastOnline: "N/A",
+        dataUsed: 0,
+        dataLimit: null,
+        router: cred.router_name || "",
+        downloadSpeed: 0,
+        uploadSpeed: 0,
+        loyaltyPoints: 0,
+        balance: 0,
+        radiusCredentials: {
+          id: String(cred.id),
+          username: cred.username,
+          password: "",
+          is_enabled: cred.is_enabled,
+          connection_type: cred.connection_type,
+          expiration_date: cred.expiration_date,
+          synced_to_radius: cred.synced_to_radius,
+        },
+      })))
+    } catch (err) {
+      console.error("Failed to load expiring users:", err)
+      setExpiringUsers([])
+      toast.error("Failed to load expiring subscribers")
+    } finally {
+      setExpiringUsersLoading(false)
+    }
+  }
+
   useEffect(() => {
     if (typeof window !== "undefined") {
       const host = window.location.hostname
@@ -938,6 +1001,15 @@ export default function UsersPage() {
       loadExpiredUsersFromRADIUS()
     }
   }, [statusFilter])
+
+  useEffect(() => {
+    if (statusFilter === "expiring") loadExpiringUsersFromRADIUS()
+  }, [statusFilter])
+
+  useEffect(() => {
+    const names = expiringUsers.map((u) => u.radiusCredentials?.username).filter((n): n is string => !!n)
+    if (names.length) loadUsage(names)
+  }, [expiringUsers, loadUsage])
 
   // ── Hotspot search (client-side, phone-format tolerant) ──
   const [hotspotSearch, setHotspotSearch] = useState("")
@@ -1162,7 +1234,7 @@ export default function UsersPage() {
         terminated: 'TERMINATED',
       }
 
-      if (effectiveStatus === "expired") {
+      if (effectiveStatus === "expired" || effectiveStatus === "expiring") {
         setLoading(false)
         setLoadingMore(false)
         return
@@ -1786,14 +1858,30 @@ export default function UsersPage() {
   }, [totalCount, serverStatusCounts, serverStats.expired, onlineMap, activeSubscriptions])
 
   const filteredUsers = useMemo(() => {
-    if (statusFilter === "expired") {
-      console.log('🔍 Filtering expired users, count:', expiredUsers.length)
-      if (!searchQuery.trim()) return expiredUsers
+    if (statusFilter === "expired" || statusFilter === "expiring") {
+      const isExpiring = statusFilter === "expiring"
+      const source = isExpiring
+        ? expiringUsers.map((u) => {
+            const uname = u.radiusCredentials?.username
+            const usage = uname ? usageMap[uname] : undefined
+            const sess = uname ? onlineMap[uname] : undefined
+            return {
+              ...u,
+              liveUsageString: usage?.usage ?? (uname ? "…" : undefined),
+              dataUsed: usage ? usage.gb : u.dataUsed,
+              connectionStatus: sess ? ("online" as const) : ("offline" as const),
+              ipAddress: sess?.ip || u.ipAddress,
+              lastOnline: sess ? "Now" : u.lastOnline,
+            }
+          })
+        : expiredUsers
+      if (!searchQuery.trim()) return source
       const q = searchQuery.toLowerCase()
-      return expiredUsers.filter(
+      return source.filter(
         (u) =>
           u.name.toLowerCase().includes(q) ||
           u.id.toLowerCase().includes(q) ||
+          (u.phone || "").includes(q) ||
           (u.radiusCredentials?.username || "").toLowerCase().includes(q)
       )
     }
@@ -1810,7 +1898,7 @@ export default function UsersPage() {
 
       return matchesTab && matchesStatus
     })
-  }, [enrichedUsers, expiredUsers, activeTab, statusFilter, searchQuery])
+  }, [enrichedUsers, expiredUsers, expiringUsers, usageMap, onlineMap, activeTab, statusFilter, searchQuery])
 
   const totalPages = Math.ceil(totalCount / 50)
 
@@ -2360,6 +2448,7 @@ export default function UsersPage() {
         loadServerStats(),
         loadStatusCounts(),
         statusFilter === "expired" ? loadExpiredUsersFromRADIUS() : Promise.resolve(),
+        statusFilter === "expiring" ? loadExpiringUsersFromRADIUS() : Promise.resolve(),
         activeTab === "active-subs" ? loadAllActiveUsers() : Promise.resolve(),
       ])
     } catch (err: any) {
@@ -3200,6 +3289,7 @@ export default function UsersPage() {
               { value: "active", label: "Active" },
               { value: "pending", label: "Pending" },
               { value: "suspended", label: "Suspended" },
+              { value: "expiring", label: "Expiring" },
               { value: "expired", label: "Expired" },
             ].map(({ value, label }) => (
               <motion.button
@@ -4155,7 +4245,7 @@ export default function UsersPage() {
               </div>
             </CardHeader>
             <CardContent>
-              {(loading || (statusFilter === "expired" && expiredUsersLoading)) ? (
+              {(loading || (statusFilter === "expired" && expiredUsersLoading) || (statusFilter === "expiring" && expiringUsersLoading)) ? (
                 <div className="space-y-px">
                   {[...Array(8)].map((_, i) => (
                     <div
