@@ -1,7 +1,8 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { motion } from "framer-motion"
 import { toast } from "sonner"
 import {
   ArrowDownRight,
@@ -51,6 +52,7 @@ const SORTS: { id: SortKey; label: string }[] = [
   { id: "ltv", label: "Lifetime value" },
   { id: "score", label: "Score" },
   { id: "usage", label: "Usage" },
+  { id: "renewals", label: "Paid renewals" },
   { id: "name", label: "Name A-Z" },
 ]
 
@@ -65,6 +67,7 @@ export function MemberList({ loading, config, segment, members, chaseIds, onOpen
   const [bucket, setBucket] = useState("all")
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [limit, setLimit] = useState(PAGE)
+  const loadMoreRef = useRef<HTMLDivElement>(null)
 
   const kinds = useMemo(() => Array.from(new Set(members.map((m) => m.kind))).sort(), [members])
   const planNames = useMemo(() => Array.from(new Set(members.map((m) => m.planName))).sort(), [members])
@@ -89,12 +92,23 @@ export function MemberList({ loading, config, segment, members, chaseIds, onOpen
         case "expiry": return a.expiryDays - c.expiryDays
         case "score": return score(c) - score(a)
         case "usage": return c.stat - a.stat
+        case "renewals": return (c.renewalsCount ?? 0) - (a.renewalsCount ?? 0)
         case "name": return a.name.localeCompare(c.name)
       }
     })
   }, [members, q, kind, plan, town, bucket, sort, segment])
 
   const visible = filtered.slice(0, limit)
+
+  useEffect(() => {
+    const target = loadMoreRef.current
+    if (!target || visible.length >= filtered.length) return
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting) setLimit((current) => Math.min(current + PAGE, filtered.length))
+    }, { rootMargin: "160px 0px", threshold: 0.1 })
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [filtered.length, visible.length])
   const selectedMembers = members.filter((m) => selected.has(m.id))
   const allVisibleSelected = visible.length > 0 && visible.every((m) => selected.has(m.id))
   const someSelected = visible.some((m) => selected.has(m.id))
@@ -304,14 +318,17 @@ export function MemberList({ loading, config, segment, members, chaseIds, onOpen
                   <th className="px-2 py-2.5">{segment.valueBasis === "monthly" ? monthlyHeader(config) : config.valueLabel}</th>
                   <th className="whitespace-nowrap px-2 py-2.5">Last paid</th>
                   <th className="px-2 py-2.5">Expiry</th>
-                  <th className="px-2 py-2.5">{segment.scoreKind === "risk" ? config.scoreNames.risk : config.scoreNames.loyalty}</th>
+                  <th className="px-2 py-2.5">{segment.id === "top" ? "Paid renewals" : segment.scoreKind === "risk" ? config.scoreNames.risk : config.scoreNames.loyalty}</th>
                   <th className="py-2.5 pr-2"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {visible.map((m) => (
-                  <tr
+                  <motion.tr
                     key={m.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.16 }}
                     onClick={() => onOpen(m)}
                     className={cn(
                       "cursor-pointer border-b border-border/60 transition-colors last:border-0 hover:bg-accent/50",
@@ -371,13 +388,13 @@ export function MemberList({ loading, config, segment, members, chaseIds, onOpen
                       <p className="mt-1 text-xs tabular-nums text-muted-foreground">{fmtOffset(m.expiryDays)}</p>
                     </td>
                     <td className="px-2 py-3">
-                      <ScorePill m={m} kind={segment.scoreKind} names={config.scoreNames} />
+                      {segment.id === "top" ? <span className="font-semibold tabular-nums">{m.renewalsCount ?? 0}</span> : <ScorePill m={m} kind={segment.scoreKind} names={config.scoreNames} />}
                       {chaseIds.has(m.id) && <p className="mt-1 text-xs font-medium text-violet-700 dark:text-violet-300">On {config.chaseTitle.toLowerCase()}</p>}
                     </td>
                     <td className="py-3 pr-2" onClick={(e) => e.stopPropagation()}>
                       {rowMenu(m)}
                     </td>
-                  </tr>
+                  </motion.tr>
                 ))}
               </tbody>
             </table>
@@ -386,8 +403,11 @@ export function MemberList({ loading, config, segment, members, chaseIds, onOpen
           {/* Cards (narrow containers) */}
           <ul className="space-y-2 @3xl:hidden">
             {visible.map((m) => (
-              <li
+              <motion.li
                 key={m.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.16 }}
                 className={cn(
                   "rounded-xl border border-border/70 bg-card p-3 shadow-sm",
                   selected.has(m.id) && "border-primary/50 bg-primary/5",
@@ -422,8 +442,8 @@ export function MemberList({ loading, config, segment, members, chaseIds, onOpen
                     <p className="tabular-nums text-foreground">{m.lastPaymentDaysAgo === null ? "None yet" : fmtOffset(-m.lastPaymentDaysAgo)}</p>
                   </div>
                   <div className="min-w-0">
-                    <p className="text-muted-foreground">{segment.scoreKind === "risk" ? config.scoreNames.risk : config.scoreNames.loyalty}</p>
-                    <ScorePill m={m} kind={segment.scoreKind} names={config.scoreNames} />
+                    <p className="text-muted-foreground">{segment.id === "top" ? "Paid renewals" : segment.scoreKind === "risk" ? config.scoreNames.risk : config.scoreNames.loyalty}</p>
+                    {segment.id === "top" ? <p className="font-semibold tabular-nums text-foreground">{m.renewalsCount ?? 0}</p> : <ScorePill m={m} kind={segment.scoreKind} names={config.scoreNames} />}
                   </div>
                 </div>
                 {m.tags.length > 0 && (
@@ -431,12 +451,12 @@ export function MemberList({ loading, config, segment, members, chaseIds, onOpen
                     {m.tags.map((t) => <TagChip key={t}>{t}</TagChip>)}
                   </div>
                 )}
-              </li>
+              </motion.li>
             ))}
           </ul>
 
           {filtered.length > visible.length && (
-            <div className="flex justify-center pt-1">
+            <div ref={loadMoreRef} className="flex justify-center pt-1">
               <Button variant="outline" size="sm" onClick={() => setLimit((l) => l + PAGE)}>
                 Show {Math.min(PAGE, filtered.length - visible.length)} more
               </Button>

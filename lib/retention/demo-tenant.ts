@@ -73,13 +73,13 @@ const segments: SegmentDef[] = [
     label: "Top performers",
     icon: "trophy",
     tone: "emerald",
-    why: "Your most loyal, highest-usage customers recommend you. A small thank-you gift keeps them from shopping around.",
-    play: "Thank your top customers each month with a gift: it costs little and buys real loyalty.",
-    playCta: "Send thank-you gift",
+    why: "These customers have paid the most renewals since joining. Thank them for continuing to choose your service.",
+    play: "Send a personal thank-you message. Review and edit it before sending.",
+    playCta: "Send thank-you message",
     valueBasis: "lifetime",
     scoreKind: "loyalty",
     valueNote: "lifetime value",
-    defaultSort: "score",
+    defaultSort: "renewals",
     templateId: "thanks",
   },
   {
@@ -216,7 +216,7 @@ export const tenantConfig: RetentionConfig = {
     {
       id: "thanks",
       label: "Thank you / top customer",
-      body: "Thank you {first_name} for being one of our best customers! A little gift is on its way. We appreciate you.",
+      body: "Hi {first_name}, thank you for continuing to choose our service. We truly appreciate your support and are here if you need anything.",
     },
     {
       id: "expiry",

@@ -46,6 +46,8 @@ export interface Member {
   lastPaymentDaysAgo: number | null
   lastPaymentAmount: number
   tenureMonths: number
+  /** Completed paid subscription renewals since activation (tenant audience). */
+  renewalsCount?: number
   /** Usage GB/mo (tenant) or customer count (platform) */
   stat: number
   statTrendPct: number
@@ -63,7 +65,7 @@ export interface SegmentBucket {
   test: (m: Member) => boolean
 }
 
-export type SortKey = "value" | "ltv" | "expiry" | "score" | "name" | "usage"
+export type SortKey = "value" | "ltv" | "expiry" | "score" | "name" | "usage" | "renewals"
 
 export interface SegmentDef {
   id: string
