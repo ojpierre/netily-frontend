@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { AnimatePresence, motion } from "framer-motion"
 import { toast } from "sonner"
 import { Megaphone, Plus, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -138,7 +139,18 @@ export function RetentionStudio({
         ))}
       </div>
 
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="min-w-0">
+      <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={`${tab}-${tab === "segments" ? segment.id : ""}`}
+        role="tabpanel"
+        id={`panel-${tab}`}
+        aria-labelledby={`tab-${tab}`}
+        className="min-w-0"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -8 }}
+        transition={{ duration: 0.2, ease: "easeOut" }}
+      >
         {tab === "segments" && (
           <div className="grid min-w-0 gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6">
             <aside className="min-w-0 lg:sticky lg:top-4 lg:self-start">
@@ -202,7 +214,8 @@ export function RetentionStudio({
         {tab === "campaigns" && <CampaignsPanel loading={loading} config={config} campaigns={store.campaigns} onNew={() => setWizard(segment.id)} />}
 
         {tab === "playbooks" && <PlaybooksPanel loading={loading} config={config} playbooks={store.playbooks} onToggle={store.togglePlaybook} />}
-      </div>
+      </motion.div>
+      </AnimatePresence>
 
       {/* Overlays */}
       <DetailSheet
