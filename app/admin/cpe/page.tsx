@@ -895,10 +895,11 @@ export default function CPEManagementPage() {
                           <div className="flex items-center gap-2">
                             <p className="font-medium">{taskLabels[task.task_type] || task.task_type}</p>
                             <Badge variant="outline" className={taskStatusClass[task.status] || taskStatusClass.queued}>
-                              {task.status === "completed" ? "Done" : task.status.charAt(0).toUpperCase() + task.status.slice(1)}
+                              {task.status === "completed" ? "Done" : task.status === "queued" ? "Accepted by ACS" : task.status.charAt(0).toUpperCase() + task.status.slice(1)}
                             </Badge>
                           </div>
                           <p className="text-sm text-muted-foreground">{task.created_by_name || "System"} - {relativeTime(task.created_at)}</p>
+                          {task.status === "queued" && <p className="mt-1 text-xs text-muted-foreground">GenieACS accepted it for the router’s next check-in; this does not confirm execution yet.</p>}
                           {task.error_message && <p className="mt-1 text-sm text-destructive">{task.error_message}</p>}
                         </div>
                         {task.completed_at && <p className="text-xs text-muted-foreground">Completed {relativeTime(task.completed_at)}</p>}
