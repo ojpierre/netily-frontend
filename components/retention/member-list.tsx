@@ -92,7 +92,7 @@ export function MemberList({ loading, config, segment, members, chaseIds, onOpen
         case "expiry": return a.expiryDays - c.expiryDays
         case "score": return score(c) - score(a)
         case "usage": return c.stat - a.stat
-        case "renewals": return (c.renewalsCount ?? 0) - (a.renewalsCount ?? 0)
+        case "renewals": return (c.renewalsCount ?? 0) - (a.renewalsCount ?? 0) || c.lifetimeValue - a.lifetimeValue
         case "name": return a.name.localeCompare(c.name)
       }
     })

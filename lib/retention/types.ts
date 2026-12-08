@@ -209,7 +209,14 @@ export interface Playbook {
 export interface PeriodStats {
   retentionRate: number
   retentionDelta: number
+  atRisk?: number
+  atRiskDelta?: number
+  atRiskValue?: number
+  expired?: number
+  expiredDelta?: number
+  expiredValue?: number
   winbacks: number
+  winbacksDelta?: number
   recovered: number
   sparkRetention: number[]
   sparkAtRisk: number[]

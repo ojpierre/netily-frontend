@@ -44,8 +44,12 @@ export function KpiStrip({
 
   const atRisk = members.filter((m) => m.segments.includes("at_risk"))
   const expiredWin = members.filter((m) => m.expiryDays < 0 && m.expiryDays >= -period && m.kind !== "Trial")
-  const expiredValue = expiredWin.reduce((s, m) => s + m.monthlyValue, 0)
-  const atRiskValue = atRisk.reduce((s, m) => s + m.monthlyValue, 0)
+  const atRiskCount = stats.atRisk ?? atRisk.length
+  const atRiskValue = stats.atRiskValue ?? atRisk.reduce((s, m) => s + m.monthlyValue, 0)
+  const expiredCount = stats.expired ?? expiredWin.length
+  const expiredValue = stats.expiredValue ?? expiredWin.reduce((s, m) => s + m.monthlyValue, 0)
+  const atRiskDelta = stats.atRiskDelta ?? 0
+  const expiredDelta = stats.expiredDelta ?? 0
 
   const tiles: Tile[] = [
     {
@@ -60,18 +64,18 @@ export function KpiStrip({
     {
       key: "atrisk",
       label: config.kpiLabels.atRisk,
-      value: String(atRisk.length),
+      value: String(atRiskCount),
       sub: `${kesShort(atRiskValue)} a month at risk`,
-      delta: { text: "-2 this week", good: true },
+      delta: { text: `${atRiskDelta > 0 ? "+" : ""}${atRiskDelta} vs last week`, good: atRiskDelta <= 0 },
       spark: stats.sparkAtRisk,
       tone: "amber",
     },
     {
       key: "expired",
       label: period === 30 ? config.kpiLabels.expired : config.kpiLabels.expired.replace("30", String(period)),
-      value: String(expiredWin.length),
+      value: String(expiredCount),
       sub: `${kesShort(expiredValue)} at stake`,
-      delta: { text: "+3 this week", good: false },
+      delta: { text: `${expiredDelta > 0 ? "+" : ""}${expiredDelta} vs previous ${period} days`, good: expiredDelta <= 0 },
       spark: stats.sparkExpired,
       tone: "rose",
     },
@@ -79,8 +83,11 @@ export function KpiStrip({
       key: "winbacks",
       label: config.kpiLabels.winbacks,
       value: String(stats.winbacks),
-      sub: `${kes(stats.recovered)} recovered`,
-      delta: { text: "+4 vs last period", good: true },
+      sub: `${kes(stats.recovered)} renewal revenue`,
+      delta: {
+        text: `${(stats.winbacksDelta ?? 0) >= 0 ? "+" : ""}${stats.winbacksDelta ?? 0} vs last month`,
+        good: (stats.winbacksDelta ?? 0) >= 0,
+      },
       spark: stats.sparkWinbacks,
       tone: "sky",
     },
