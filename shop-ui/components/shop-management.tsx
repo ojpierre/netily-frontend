@@ -10,7 +10,8 @@ import { OverviewTab } from "./shop-admin/overview-tab"
 import { ProductEditor } from "./shop-admin/product-editor"
 import { ProductsTab } from "./shop-admin/products-tab"
 import { StorefrontSettingsTab } from "./shop-admin/settings-tab"
-import { errText, type AdminCategory, type AdminOrder, type AdminProduct, type ProductFilterPreset, type ShopSettings, type ShopStats, type Tab } from "./shop-admin/types"
+import { StarterCatalogCard } from "./shop-admin/starter-catalog-card"
+import { errText, type AdminCategory, type AdminOrder, type AdminProduct, type ProductFilterPreset, type ShopSettings, type ShopStats, type StarterCatalogStatus, type Tab } from "./shop-admin/types"
 import { cx, focusRing } from "./shop-admin/ui"
 
 type EditorState = { product: AdminProduct | null; template: AdminProduct | null; key: number }
@@ -37,6 +38,37 @@ export function ShopManagement({ api = shopAdminApi }: { embedded?: boolean; api
   const [editor, setEditor] = useState<EditorState | null>(null)
   const [preset, setPreset] = useState<{ value: ProductFilterPreset; key: number }>({ value: {}, key: 0 })
 
+  const [starter, setStarter] = useState<StarterCatalogStatus | null>(null)
+  const [importing, setImporting] = useState(false)
+
+  // Best effort: if the endpoint is missing (older backend) the card simply stays hidden.
+  const loadStarter = useCallback(() => {
+    api.getStarterCatalog?.().then(setStarter).catch(() => setStarter(null))
+  }, [api])
+
+  const importStarter = useCallback(async () => {
+    if (!api.importStarterCatalog) return
+    setImporting(true)
+    try {
+      const { result, status } = await api.importStarterCatalog()
+      setStarter(status)
+      const [prods, cats] = await Promise.all([fetchAllProducts(api), api.listCategories()])
+      setProducts(prods)
+      setCategories(cats.results.slice().sort(byOrder))
+      api.getStats().then(setStats).catch(() => {})
+      const parts = [
+        result.products_created && `${result.products_created} product${result.products_created === 1 ? "" : "s"}`,
+        result.categories_created && `${result.categories_created} categor${result.categories_created === 1 ? "y" : "ies"}`,
+      ].filter(Boolean)
+      toast.success(parts.length ? `Imported ${parts.join(" and ")}. They are live and editable now.` : "Everything was already imported.")
+    } catch (e) {
+      toast.error(errText(e))
+      loadStarter()
+    } finally {
+      setImporting(false)
+    }
+  }, [api, loadStarter])
+
   const loadAll = useCallback(async () => {
     setLoadErrors([])
     const [prods, cats, st, set, orders] = await Promise.allSettled([
@@ -62,6 +94,7 @@ export function ShopManagement({ api = shopAdminApi }: { embedded?: boolean; api
   }, [api])
 
   useEffect(() => { void loadAll() }, [loadAll])
+  useEffect(() => { loadStarter() }, [loadStarter])
 
   const refreshOrdersData = useCallback(() => {
     api.getStats().then(setStats).catch(() => {})
@@ -100,11 +133,12 @@ export function ShopManagement({ api = shopAdminApi }: { embedded?: boolean; api
         await api.deleteProduct(p.slug)
         setProducts((list) => list.filter((x) => x.slug !== p.slug))
         toast.success(`${p.name} deleted`)
+        loadStarter()
       } catch (e) {
         toast.error(errText(e))
       }
     },
-    [api],
+    [api, loadStarter],
   )
 
   const upsertProduct = useCallback((saved: AdminProduct) => {
@@ -168,7 +202,10 @@ export function ShopManagement({ api = shopAdminApi }: { embedded?: boolean; api
         </div>
       )}
 
-      <div role="tabpanel" id={`shop-panel-${tab}`} aria-labelledby={`shop-tab-${tab}`}>
+      <div role="tabpanel" id={`shop-panel-${tab}`} aria-labelledby={`shop-tab-${tab}`} className="space-y-5">
+        {(tab === "overview" || tab === "products") && (
+          <StarterCatalogCard status={starter} importing={importing} onImport={importStarter} />
+        )}
         {tab === "overview" && (
           <OverviewTab
             stats={stats}

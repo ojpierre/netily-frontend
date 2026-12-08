@@ -93,6 +93,22 @@ export type Page<T> = { count: number; next: string | null; previous: string | n
 
 export type ShopStats = Record<string, number | string>
 
+/** GET /shop/admin/catalog/: how much of the scraped starter catalogue is in the database. */
+export type StarterCatalogStatus = {
+  products_total: number
+  products_in_shop: number
+  products_live: number
+  products_missing: number
+  categories_total: number
+  categories_missing: number
+  shop_product_count: number
+}
+
+export type StarterCatalogImport = {
+  result: { categories_created: number; products_created: number; products_updated: number; photos_filled: number; dry_run: boolean; changed: boolean }
+  status: StarterCatalogStatus
+}
+
 export type Tab = "overview" | "products" | "categories" | "orders" | "storefront"
 
 export type ProductFilterPreset = {
