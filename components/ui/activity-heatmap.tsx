@@ -188,8 +188,11 @@ export function ActivityHeatmap({
 
   const locate = (e: ReactPointerEvent<SVGRectElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
-    const c = Math.floor((e.clientX - box.left - LW) / (cwEff + gap));
-    const r = Math.floor((e.clientY - box.top - TOP) / (ch + gap));
+    // The pointer target is the transparent overlay, whose origin already sits
+    // at (LW, TOP) in the SVG. Measure from that target without subtracting
+    // the chart margins a second time.
+    const c = Math.floor((e.clientX - box.left) / (cwEff + gap));
+    const r = Math.floor((e.clientY - box.top) / (ch + gap));
     if (c < 0 || r < 0 || c >= cols || r > 6 || !byKey.has(`${c}:${r}`)) return setActive(null);
     setActive({ c, r });
   };
