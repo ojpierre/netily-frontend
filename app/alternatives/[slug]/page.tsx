@@ -9,8 +9,11 @@ const sensitiveAlternativeSlugs = new Set(
   alternativePages.filter((page) => page.hiddenFromPublicIndex).map((page) => page.slug),
 )
 
+// Iterative Billing has its own page at app/alternatives/iterative-billing.
+const DEDICATED = new Set(["iterative-billing"])
+
 export function generateStaticParams() {
-  return alternativePages.map((page) => ({ slug: page.slug }))
+  return alternativePages.filter((page) => !DEDICATED.has(page.slug)).map((page) => ({ slug: page.slug }))
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -193,15 +196,8 @@ export default async function AlternativeDetailPage({ params }: { params: Promis
               </div>
             </div>
             <aside className="border border-zinc-800 bg-zinc-900 p-6">
-              <p className="text-sm font-semibold text-white">{display.sideTitle}</p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {display.searchNames.map((name) => (
-                  <span key={name} className="border border-zinc-700 bg-zinc-950 px-3 py-1 text-xs font-semibold text-zinc-300">
-                    {name}
-                  </span>
-                ))}
-              </div>
-              <div className="mt-6 border border-zinc-800 bg-zinc-950 p-4 text-sm leading-relaxed text-zinc-400">
+              <p className="text-sm font-semibold text-white">Best for</p>
+              <div className="mt-3 border border-zinc-800 bg-zinc-950 p-4 text-sm leading-relaxed text-zinc-400">
                 {display.bestFor}
               </div>
             </aside>
@@ -261,13 +257,13 @@ export default async function AlternativeDetailPage({ params }: { params: Promis
           <div className="mt-10 border border-amber-500/30 bg-amber-500 p-8 text-black md:p-10">
             <div className="grid gap-6 md:grid-cols-[1fr_auto] md:items-center">
               <div>
-                <h2 className="text-2xl font-normal tracking-tight md:text-3xl">Turn comparison traffic into qualified ISP leads</h2>
+                <h2 className="text-2xl font-normal tracking-tight md:text-3xl">Test it on your own network before you decide</h2>
                 <p className="mt-3 max-w-2xl text-sm leading-relaxed text-black/70">
-                  Internetily gives prospects a clear path from Google search to demo, trial, onboarding, M-Pesa setup, MikroTik connection, and active subscriber billing.
+                  During the free trial, connect one MikroTik and one M-Pesa account, take a real payment and watch the customer reconnect. Our team sets it up with you.
                 </p>
               </div>
               <Link href="/#contact" className="inline-flex items-center justify-center gap-2 bg-black px-6 py-3 text-sm font-semibold text-white hover:bg-zinc-900">
-                Start conversation
+                Start the free trial
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
@@ -284,7 +280,7 @@ export default async function AlternativeDetailPage({ params }: { params: Promis
                   className="flex items-start gap-3 border border-zinc-800 bg-zinc-950 p-4 text-sm transition hover:border-amber-500/50"
                 >
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-                  <span>Review another Internetily evaluation checklist</span>
+                  <span>{item.headline}</span>
                 </Link>
               ))}
           </div>
