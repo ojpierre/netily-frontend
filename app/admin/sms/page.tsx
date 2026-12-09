@@ -28,6 +28,7 @@ import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { toast } from "sonner"
 import { adminApi } from "@/lib/admin-api"
+import { BuySmsSheet } from "@/components/sms/buy-sms-sheet"
 import type {
   SMSMessage, SMSTemplate, SMSCampaign, SMSStats, SMSBalance,
   SMSGatewayConfig, SMSGatewayConfigWrite, SMSProvider,
@@ -104,12 +105,6 @@ const PROVIDER_FIELDS: Record<SMSProvider, { key: string; label: string; type?: 
 }
 
 // FIX 4a: Updated pricing to match backend tiers
-const TOPUP_PACKAGES = [
-  { units: 25,   label: '25 Units',     price: 10,   pricePerUnit: 0.40 },
-  { units: 500,  label: '500 Units',    price: 175,  pricePerUnit: 0.35 },
-  { units: 1000, label: '1,000 Units',  price: 300,  pricePerUnit: 0.30, badge: 'Popular' },
-  { units: 5000, label: '5,000 Units',  price: 1500, pricePerUnit: 0.30, badge: 'Best Value' },
-]
 
 // -----------------------------------------------------------------------------
 // SMALL HELPERS
@@ -305,140 +300,6 @@ function TemplatesPanel({ canEdit }: { canEdit: boolean }) {
 }
 
 // -----------------------------------------------------------------------------
-// TOPUP SHEET (UPDATED with custom amount input)
-// -----------------------------------------------------------------------------
-
-function TopupSheet({ open, onClose, onSuccess }: { open: boolean; onClose: () => void; onSuccess: () => void }) {
-  const [selected, setSelected] = useState<typeof TOPUP_PACKAGES[0] | null>(null)
-  const [customAmount, setCustomAmount] = useState('')
-  const [phone, setPhone] = useState('')
-  const [loading, setLoading] = useState(false)
-
-  // Calculate units from custom KES amount (min KES 10, rate KES 0.40/unit)
-  const customUnits = customAmount ? Math.max(0, Math.floor(parseFloat(customAmount) / 0.40)) : 0
-  const isCustomValid = customAmount !== '' && parseFloat(customAmount) >= 10
-
-  const handleTopup = async () => {
-    if (!phone) return
-    setLoading(true)
-    try {
-      if (customAmount && isCustomValid) {
-        // Custom amount topup
-        await adminApi.initiateSMSTopup(customUnits, phone)
-        toast.success(`STK push sent for ${customUnits} units. Enter your M-Pesa PIN.`)
-      } else if (selected) {
-        await adminApi.initiateSMSTopup(selected.units, phone)
-        toast.success(`STK push sent for ${selected.units} units. Enter your M-Pesa PIN.`)
-      } else {
-        toast.error('Select a package or enter a custom amount')
-        setLoading(false)
-        return
-      }
-      onClose()
-      onSuccess()
-    } catch (e: any) {
-      toast.error(e?.message ?? 'Top-up failed')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const activeUnits = customAmount && isCustomValid ? customUnits : selected?.units
-  const activePrice = customAmount && isCustomValid ? parseFloat(customAmount) : selected?.price
-
-  return (
-    <Sheet open={open} onOpenChange={onClose}>
-      <SheetContent className="w-full sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle className="flex items-center gap-2">
-            <Wallet className="w-5 h-5 text-primary" />
-            Buy SMS Units
-          </SheetTitle>
-          <SheetDescription>Units are debited when you send SMS messages.</SheetDescription>
-        </SheetHeader>
-
-        <div className="mt-6 space-y-4">
-          {/* Preset packages */}
-          <div className="grid grid-cols-2 gap-3">
-            {TOPUP_PACKAGES.map(pkg => (
-              <button
-                key={pkg.units}
-                onClick={() => { setSelected(pkg); setCustomAmount('') }}
-                className={`relative rounded-xl border-2 p-4 text-left transition-all ${
-                  selected?.units === pkg.units && !customAmount
-                    ? 'border-primary bg-primary/10'
-                    : 'border-border hover:border-border'
-                }`}
-              >
-                {pkg.badge && (
-                  <span className="absolute -top-2 -right-2 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full">
-                    {pkg.badge}
-                  </span>
-                )}
-                <div className="text-lg font-bold text-foreground">{pkg.label}</div>
-                <div className="text-2xl font-extrabold text-foreground mt-1">KES {pkg.price}</div>
-                <div className="text-xs text-muted-foreground mt-0.5">{pkg.pricePerUnit.toFixed(2)}/unit</div>
-              </button>
-            ))}
-          </div>
-
-          {/* Custom amount input */}
-          <div className="space-y-1.5">
-            <Label className="text-sm text-muted-foreground">Or enter custom amount (min KES 10)</Label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">KES</span>
-              <Input
-                type="number"
-                min="10"
-                step="1"
-                placeholder="e.g. 50"
-                className="pl-12"
-                value={customAmount}
-                onChange={e => { setCustomAmount(e.target.value); setSelected(null) }}
-              />
-            </div>
-            {customAmount && (
-              <p className="text-xs text-muted-foreground">
-                {isCustomValid
-                  ? `- ${customUnits} units at KES 0.40/unit`
-                  : 'Minimum amount is KES 10'}
-              </p>
-            )}
-          </div>
-
-          {/* Phone number */}
-          <div className="space-y-1.5">
-            <Label>M-Pesa Phone Number</Label>
-            <Input
-              placeholder="0712345678"
-              value={phone}
-              onChange={e => setPhone(e.target.value)}
-            />
-          </div>
-
-          {/* Summary */}
-          {(activeUnits || activePrice) && (
-            <div className="rounded-lg bg-muted/50 border p-4 space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-muted-foreground">Units</span><span className="font-medium">{(activeUnits ?? 0).toLocaleString()}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Total</span><span className="font-bold text-foreground">KES {activePrice}</span></div>
-            </div>
-          )}
-
-          <Button
-            className="w-full"
-            onClick={handleTopup}
-            disabled={(!selected && !isCustomValid) || !phone || loading}
-          >
-            {loading ? <RefreshCw className="w-4 h-4 mr-2 animate-spin" /> : <Send className="w-4 h-4 mr-2" />}
-            Pay via M-Pesa STK
-          </Button>
-        </div>
-      </SheetContent>
-    </Sheet>
-  )
-}
-
-// -----------------------------------------------------------------------------
 // MAIN PAGE
 // -----------------------------------------------------------------------------
 
@@ -453,6 +314,11 @@ const STAT_COLORS: Record<string, string> = {
 export default function SMSPage() {
   const perms = usePagePermissions("/admin/sms")
   const [activeTab, setActiveTab] = useState("history")
+  // Deep links such as /admin/sms?tab=notifications open a specific tab.
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab")
+    if (tab && ["history", "templates", "campaigns", "notifications", "gateway", "wallet"].includes(tab)) setActiveTab(tab)
+  }, [])
   const [messages, setMessages] = useState<SMSMessage[]>([])
   const [campaigns, setCampaigns] = useState<SMSCampaign[]>([])
   const [stats, setStats] = useState<SMSStats>(EMPTY_STATS)
@@ -1667,10 +1533,11 @@ export default function SMSPage() {
         </Dialog>
 
         {/* -- TOPUP SHEET ----------------------------------------------------- */}
-        <TopupSheet
+        <BuySmsSheet
           open={isTopupOpen}
-          onClose={() => setIsTopupOpen(false)}
-          onSuccess={fetchAll}
+          onOpenChange={setIsTopupOpen}
+          balance={wallet?.sms_units ?? null}
+          onPurchased={fetchAll}
         />
 
         {/* -- VIEW MESSAGE DIALOG -------------------------------------------- */}

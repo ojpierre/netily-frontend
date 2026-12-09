@@ -53,7 +53,6 @@ import {
   ShieldAlert,
   ArrowUpRight,
   Loader2,
-  Clock3,
   MonitorSmartphone,
   LayoutTemplate,
   HeartHandshake,
@@ -78,7 +77,10 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { TrialCountdown, TrialCountdownCompact } from "@/components/trial-countdown"
+import { TrialCountdownCompact } from "@/components/trial-countdown"
+import { ProviderBalanceButton, SmsBalanceButton, SubscriptionCountdown, subscriptionDeadline } from "@/components/admin/header-status"
+import { BuySmsSheet } from "@/components/sms/buy-sms-sheet"
+import { isOwnProviderBalance, ProviderBalanceSheet, type ProviderBalance } from "@/components/sms/provider-balance-sheet"
 import { TrialGuard } from "@/components/trial-guard"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { RoleGuard } from "@/components/role-guard"
@@ -339,26 +341,6 @@ function getRenewalEligibility(
     eligible: daysToDue !== null && daysToDue >= 0 && daysToDue <= RENEW_NOW_WINDOW_DAYS,
     daysToDue,
   }
-}
-
-function formatSmsUnits(value?: number | string | null) {
-  const units = Math.max(0, Math.floor(Number(value || 0)))
-  return units.toLocaleString()
-}
-
-function formatRenewalCountdown(value?: string | null, now = new Date()) {
-  if (!value) return "Not set"
-  const target = new Date(value)
-  if (Number.isNaN(target.getTime())) return "Not set"
-
-  const diff = target.getTime() - now.getTime()
-  if (diff <= 0) return "Due now"
-
-  const totalMinutes = Math.floor(diff / 60000)
-  const days = Math.floor(totalMinutes / 1440)
-  const hours = Math.floor((totalMinutes % 1440) / 60)
-  const minutes = totalMinutes % 60
-  return `${days}D ${hours}H ${minutes}M`
 }
 
 function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
@@ -714,6 +696,13 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const [topbarSubscription, setTopbarSubscription] = useState<CompanySubscription | null>(null)
   const [topbarUsage, setTopbarUsage] = useState<UsageStats | null>(null)
   const [topbarNow, setTopbarNow] = useState(() => new Date())
+  // SMS in the header: Netily units (topbarSmsWallet) or the tenant's own provider account.
+  const [topbarUsesProvider, setTopbarUsesProvider] = useState(false)
+  const [providerBalance, setProviderBalance] = useState<ProviderBalance | null>(null)
+  const [providerRefreshing, setProviderRefreshing] = useState(false)
+  const [buySmsOpen, setBuySmsOpen] = useState(false)
+  const [providerSheetOpen, setProviderSheetOpen] = useState(false)
+  const [topbarReloadKey, setTopbarReloadKey] = useState(0)
   const pathname = usePathname()
   const router = useRouter()
   const { user, logout, loading, country, localeLoading } = useAdminAuth()
@@ -933,12 +922,15 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
             Number(wallet?.sms_units || 0) > 0 ||
             Boolean(wallet?.topup_history?.length)
           setTopbarSmsWallet(hasNetilySms ? wallet : null)
+          setTopbarUsesProvider(!hasNetilySms)
         } else {
           setTopbarSmsWallet(null)
+          setTopbarUsesProvider(false)
         }
       } catch {
         if (!cancelled) {
           setTopbarSmsWallet(null)
+          setTopbarUsesProvider(false)
         }
       }
     }
@@ -949,7 +941,36 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
       cancelled = true
       window.clearInterval(interval)
     }
-  }, [mounted, user, isPublicPage, accessPolicyVersion])
+  }, [mounted, user, isPublicPage, accessPolicyVersion, topbarReloadKey])
+
+  // Own-provider balance asks the provider's API, so check it every 5 minutes, not every minute.
+  const loadProviderBalance = useCallback(async () => {
+    setProviderRefreshing(true)
+    try {
+      const { adminApi } = await import("@/lib/admin-api")
+      const balance = (await adminApi.getSMSBalance()) as ProviderBalance
+      setProviderBalance(isOwnProviderBalance(balance) ? balance : null)
+    } catch {
+      /* keep the last known balance */
+    } finally {
+      setProviderRefreshing(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!mounted || isPublicPage || !topbarUsesProvider) {
+      setProviderBalance(null)
+      return
+    }
+    void loadProviderBalance()
+    const interval = window.setInterval(loadProviderBalance, 300_000)
+    return () => window.clearInterval(interval)
+  }, [mounted, isPublicPage, topbarUsesProvider, loadProviderBalance])
+
+  // M-Pesa takes a few seconds to confirm, so re-read the balance shortly after a purchase.
+  const refreshSmsAfterPurchase = useCallback(() => {
+    for (const ms of [15_000, 45_000]) window.setTimeout(() => setTopbarReloadKey((k) => k + 1), ms)
+  }, [])
 
   useEffect(() => {
     if (!mounted || isPublicPage) return
@@ -1194,9 +1215,8 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const activeNavItem = activeSection?.items.find((item) => isNavItemActive(item.href))
   const breadcrumbSections = filteredSections.filter((section) => section.items.length >= SIDEBAR_BREADCRUMB_MIN_ITEMS)
   const routeAccessRule = getAccessRuleForPath(pathname)
-  const topbarRenewalDate = getRenewalDueDate(topbarSubscription, topbarUsage)
-  const topbarRenewalCountdown = formatRenewalCountdown(topbarRenewalDate, topbarNow)
-  const topbarSmsUnits = formatSmsUnits(topbarSmsWallet?.sms_units)
+  const topbarDeadline = subscriptionDeadline(topbarSubscription, topbarUsage)
+  const showStatusZone = Boolean(topbarSmsWallet || providerBalance || topbarDeadline)
   const trimmedSearchQuery = searchQuery.trim()
   const allPageResults: AdminSearchResult[] = [
     ...filteredSections.flatMap((section) =>
@@ -1501,66 +1521,42 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
             sidebarCollapsed ? "lg:pl-24" : "lg:pl-72"
           }`}
         >
-          {/* Top navigation bar */}
-          <header className={`netily-admin-header fixed inset-x-0 top-0 z-40 flex h-14 min-w-0 items-center gap-2 border-b border-border bg-card/95 px-2 shadow-sm backdrop-blur-xl sm:h-16 sm:px-4 lg:top-4 lg:right-6 lg:rounded-2xl lg:border lg:px-6 lg:shadow-xl lg:shadow-black/5 dark:lg:shadow-black/25 ${sidebarCollapsed ? "lg:left-24" : "lg:left-72"}`}>
-            {/* Mobile menu button */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 shrink-0 lg:hidden"
-              onClick={() => setSidebarOpen(true)}
-            >
-              <Menu className="w-5 h-5" />
-            </Button>
-
-            {/* Search */}
-            <div className="min-w-0 flex-1 sm:max-w-md">
-              <HeaderSearchButton onClick={() => setSearchOpen(true)} />
+          {/* Top navigation bar: three zones (find, status, actions) spread end to end. */}
+          <header className={`netily-admin-header fixed inset-x-0 top-0 z-40 flex h-14 min-w-0 items-center justify-between gap-2 border-b border-border bg-card/95 px-2 shadow-sm backdrop-blur-xl sm:h-16 sm:gap-3 sm:px-4 lg:top-4 lg:right-6 lg:rounded-2xl lg:border lg:px-6 lg:shadow-xl lg:shadow-black/5 dark:lg:shadow-black/25 ${sidebarCollapsed ? "lg:left-24" : "lg:left-72"}`}>
+            {/* Find: menu and search */}
+            <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none md:basis-[clamp(15rem,30vw,28rem)]">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0 lg:hidden"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Open menu"
+              >
+                <Menu className="w-5 h-5" />
+              </Button>
+              <div className="min-w-0 flex-1">
+                <HeaderSearchButton onClick={() => setSearchOpen(true)} />
+              </div>
             </div>
 
-            {/* Right side controls */}
-            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-              {topbarSmsWallet && (
-                <HoverLift
-                  press={1}
-                  className="hidden items-center gap-1 rounded-full border border-primary/15 bg-primary/5 px-2 py-1 shadow-sm sm:flex"
-                >
-                  <MotionIcon hover={{ rotate: [0, -12, 10, -6, 0], transition: { duration: 0.5 } }}>
-                    <MessageSquareText className="h-4 w-4 text-primary" />
-                  </MotionIcon>
-                  <span className="text-xs font-semibold text-foreground">
-                    SMS: <span className="tabular-nums">{topbarSmsUnits}</span> SMS
-                  </span>
-                  <Button
-                    asChild
-                    size="sm"
-                    variant="ghost"
-                    className="ml-1 h-7 rounded-full px-2 text-xs font-semibold text-primary hover:bg-primary/10 hover:text-primary"
-                  >
-                    <Link href="/admin/sms">Top Up</Link>
-                  </Button>
-                </HoverLift>
-              )}
-
-              {topbarRenewalDate && (
-                <HoverLift
-                  press={1}
-                  className="hidden items-center gap-2 rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-700 shadow-sm dark:text-amber-200 lg:flex"
-                >
-                  <MotionIcon hover={{ rotate: 360, transition: { duration: 0.7, ease: "easeInOut" } }}>
-                    <Clock3 className="h-4 w-4" />
-                  </MotionIcon>
-                  <span className="whitespace-nowrap">
-                    RENEWAL IN: <span className="tabular-nums">{topbarRenewalCountdown}</span>
-                  </span>
-                </HoverLift>
-              )}
-
-              {/* Trial Countdown */}
-              <div className="hidden 2xl:block">
-                <TrialCountdown />
+            {/* Status: SMS balance and the one subscription countdown */}
+            {showStatusZone && (
+              <div role="group" aria-label="Account status" className="hidden min-w-0 flex-1 items-center justify-center gap-2 sm:flex">
+                {topbarSmsWallet ? (
+                  <SmsBalanceButton units={Number(topbarSmsWallet.sms_units || 0)} onTopUp={() => setBuySmsOpen(true)} />
+                ) : providerBalance ? (
+                  <ProviderBalanceButton balance={providerBalance} onOpen={() => setProviderSheetOpen(true)} />
+                ) : null}
+                {topbarDeadline && (
+                  <div className="hidden md:block">
+                    <SubscriptionCountdown deadline={topbarDeadline} now={topbarNow} />
+                  </div>
+                )}
               </div>
+            )}
 
+            {/* Actions */}
+            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
               <HoverLift className="hidden sm:inline-flex">
                 <Button
                   asChild
@@ -1609,6 +1605,22 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
               />
             </div>
           </header>
+
+          <BuySmsSheet
+            open={buySmsOpen}
+            onOpenChange={setBuySmsOpen}
+            balance={topbarSmsWallet ? Number(topbarSmsWallet.sms_units || 0) : null}
+            onPurchased={refreshSmsAfterPurchase}
+          />
+          {providerBalance && (
+            <ProviderBalanceSheet
+              open={providerSheetOpen}
+              onOpenChange={setProviderSheetOpen}
+              balance={providerBalance}
+              refreshing={providerRefreshing}
+              onRefresh={() => void loadProviderBalance()}
+            />
+          )}
 
           {/* Page content */}
           <main className="min-w-0 overflow-x-hidden px-3 pb-3 pt-17 sm:px-4 sm:pb-4 sm:pt-20 lg:px-6 lg:pb-6 lg:pt-28">
