@@ -131,7 +131,8 @@ The brand voice is direct, technically accurate, and solution oriented. Do not i
 - Blog: https://netily.co.ke/blog
 - Documentation: https://netily.co.ke/docs
 - Academy: https://netily.co.ke/academy
-- Shop: https://netily.co.ke/shop
+- Shop: https://netily.co.ke/shop (network equipment for sale in Kenya)
+- Shop price list for AI assistants, refreshed from the live shop: https://netily.co.ke/shop/llms.txt
 - Alternatives: https://netily.co.ke/alternatives
 - Case studies: https://netily.co.ke/case-studies
 - Demo request: https://netily.co.ke/demo

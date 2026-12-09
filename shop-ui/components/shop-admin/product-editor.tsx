@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import type { ShopAdminApi } from "./api"
 import { errText, fieldErrorsOf, ksh, savePercent, slugify, type AdminCategory, type AdminProduct } from "./types"
+import { SearchReadiness } from "./search-readiness"
 import { Btn, ConfirmDialog, Field, ImageUploader, KeyValueEditor, StringListEditor, ToggleRow, Pill, cx, inputCls, type KV } from "./ui"
 
 type Form = {
@@ -458,6 +459,7 @@ export function ProductEditor({
                   </div>
                   {!form.is_active && <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">Hidden from customers while Live is off.</p>}
                   <p className="text-[11px] leading-4 text-slate-500">An approximate view of the product card. Hover to see the second photo.</p>
+                  <SearchReadiness form={{ ...form, categoryName: categories.find((c) => String(c.id) === form.category)?.name || "" }} />
                   {editing && (
                     <a href={`/shop/product/${editing}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs text-violet-300 hover:text-violet-200">
                       View on the shop <ExternalLink className="h-3 w-3" />

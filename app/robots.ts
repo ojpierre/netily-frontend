@@ -1,17 +1,20 @@
 import type { MetadataRoute } from "next"
 
 // Advertise public content and rendering assets without listing private routes.
-const publicPages = ["/", "/features", "/pricing", "/contact", "/resources", "/integrations", "/countries", "/academy", "/blog", "/case-studies", "/alternatives", "/docs", "/solutions", "/compare", "/demo", "/privacy", "/terms", "/affiliate", "/affiliate/register", "/faqs", "/one-year"]
+const publicPages = ["/", "/features", "/pricing", "/contact", "/resources", "/integrations", "/countries", "/academy", "/blog", "/case-studies", "/alternatives", "/docs", "/solutions", "/compare", "/demo", "/privacy", "/terms", "/affiliate", "/affiliate/register", "/faqs", "/one-year", "/shop"]
+// Shop pages that only make sense for a signed-in or paying customer.
+const privateShop = ["/shop/account", "/shop/checkout", "/shop/admin", "/shop/login", "/shop/register", "/shop/track"]
 
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      disallow: "/",
+      // Longer rules win, so /shop/account beats the /shop/ allow below.
+      disallow: ["/", ...privateShop],
       allow: [
         ...publicPages.flatMap((path) => [`${path}$`, `${path}?*`]),
         "/academy/", "/blog/", "/case-studies/", "/alternatives/", "/docs/", "/solutions/", "/compare/",
-        "/features/", "/countries/",
+        "/features/", "/countries/", "/shop/", "/shop-assets/",
         "/_next/", "/images/", "/icons/", "/payments-logos/", "/integrations/",
         "/internetily", "/video-", "/favicon", "/icon", "/apple-icon",
         "/og-image.svg", "/manifest.json", "/sw.js", "/llms.txt", "/netily-docs.md",

@@ -80,6 +80,8 @@ const nextConfig = {
         '/support/:path*', '/login', '/register', '/netilysystempayment',
         '/internal-api/:path*', '/lead-submit', '/r/:path*',
         '/landing-page/:path*',
+        '/shop/account/:path*', '/shop/checkout/:path*', '/shop/admin/:path*',
+        '/shop/login', '/shop/register', '/shop/track',
         ...['dashboard', 'referrals', 'analytics', 'payouts', 'marketing', 'payment-settings',
           'tiers', 'guide', 'login', 'verify', 'admin-access'].map((path) => `/affiliate/${path}/:path*`),
       ].map((source) => ({ source, headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }] })),

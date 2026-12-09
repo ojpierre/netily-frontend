@@ -4,7 +4,8 @@ import { academyCourses } from "@/lib/academy-data"
 import { blogPosts } from "@/lib/blog-data"
 import { caseStudies } from "@/lib/case-studies"
 import { publicAlternativePages } from "@/lib/alternatives-data"
-import { featuredCatalog, featuredCategories } from "@/shop-ui/lib/featured-catalog"
+import { getShopSnapshot } from "@/shop-ui/lib/shop-server"
+import { brandGroups, brandPath, categoryPath, productPath } from "@/shop-ui/lib/shop-seo"
 
 const BASE = "https://netily.co.ke"
 const solutionSlugs = [
@@ -30,7 +31,11 @@ const solutionSlugs = [
   "isp-billing-software-kenya-counties",
 ]
 
-export default function sitemap(): MetadataRoute.Sitemap {
+// Shop URLs come from the live catalogue, so new products, categories and
+// brands are listed within REVALIDATE seconds of being published.
+export const revalidate = 600
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const blogEntries: MetadataRoute.Sitemap = blogPosts.map((post) => ({
     url: `${BASE}/blog/${post.slug}`,
     lastModified: new Date(post.updatedAt),
@@ -94,9 +99,30 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${BASE}/shop/policies/warranty`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.45 },
     { url: `${BASE}/shop/policies/terms`, lastModified: new Date(), changeFrequency: "yearly", priority: 0.4 },
   ]
-  // Starter range; matches the slugs imported by `manage.py import_shop_catalog`.
-  const shopCategoryEntries: MetadataRoute.Sitemap = featuredCategories.map((category) => ({ url: `${BASE}/shop/catalog?cat=${category.slug}`, changeFrequency: "weekly" as const, priority: 0.7 }))
-  const shopProductEntries: MetadataRoute.Sitemap = featuredCatalog.map((product) => ({ url: `${BASE}/shop/product/${product.id}`, changeFrequency: "weekly" as const, priority: 0.66 }))
+  const shop = await getShopSnapshot()
+  const latest = (items: { updatedAt?: string }[]) => {
+    const t = Math.max(0, ...items.map((p) => Date.parse(p.updatedAt || "") || 0))
+    return t ? new Date(t) : undefined
+  }
+  const shopCategoryEntries: MetadataRoute.Sitemap = shop.categories.map((category) => ({
+    url: `${BASE}${categoryPath(category.slug)}`,
+    lastModified: latest(shop.products.filter((p) => p.categorySlug === category.slug)),
+    changeFrequency: "weekly" as const,
+    priority: 0.8,
+  }))
+  const shopBrandEntries: MetadataRoute.Sitemap = brandGroups(shop.products).map((group) => ({
+    url: `${BASE}${brandPath(group.brand)}`,
+    lastModified: latest(group.products),
+    changeFrequency: "weekly" as const,
+    priority: 0.75,
+  }))
+  const shopProductEntries: MetadataRoute.Sitemap = shop.products.map((product) => ({
+    url: `${BASE}${productPath(product.id)}`,
+    lastModified: latest([product]),
+    changeFrequency: "weekly" as const,
+    priority: 0.7,
+    ...(product.image ? { images: [product.image.startsWith("http") ? product.image : `${BASE}${product.image}`] } : {}),
+  }))
 
   return [
     ...marketingPaths.map((path) => ({
@@ -159,6 +185,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...academyEntries,
     ...shopEntries,
     ...shopCategoryEntries,
+    ...shopBrandEntries,
     ...shopProductEntries,
     {
       url: `${BASE}/affiliate`,

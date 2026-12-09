@@ -11,6 +11,8 @@ export interface Product {
   isFeatured?: boolean
   isTrending?: boolean
   createdAt?: string
+  /** Last edit, from the API. Used for sitemap and feed dates. */
+  updatedAt?: string
   warranty?: string
   specsSheet?: Record<string, string>
   image: string
@@ -46,6 +48,7 @@ export function normalizeProduct(raw: any): Product {
     isFeatured: !!raw.isFeatured,
     isTrending: !!raw.isTrending,
     createdAt: raw.createdAt || "",
+    updatedAt: raw.updatedAt || raw.createdAt || "",
     warranty: raw.warranty || "",
     specsSheet: specs,
     image: raw.image || "",
@@ -86,7 +89,7 @@ export const defaultOfferSlides: ShopOfferSlide[] = [
     description: "Everything for a GPON estate rollout: the OLT at the hub, ONTs for customers, ADSS cable, connectors and splicing tools.",
     image: "/shop-assets/shop_hero.png",
     ctaLabel: "Shop fibre gear",
-    href: "/shop/catalog?cat=fiber-optics-olt",
+    href: "/shop/category/fiber-optics-olt",
     badge: "Fibre",
   },
   {
@@ -96,7 +99,7 @@ export const defaultOfferSlides: ShopOfferSlide[] = [
     description: "NanoStation and LiteBeam links, outdoor access points and PoE power for WISPs adding sectors and customers.",
     image: "/shop-assets/hero_bg.png",
     ctaLabel: "Shop outdoor wireless",
-    href: "/shop/catalog?cat=outdoor-wireless",
+    href: "/shop/category/outdoor-wireless",
     badge: "WISP",
   },
   {
@@ -106,7 +109,7 @@ export const defaultOfferSlides: ShopOfferSlide[] = [
     description: "RouterOS routers sized for PPPoE, hotspot and VLAN loads, from small offices to ISPs with thousands of subscribers.",
     image: "/shop-assets/products/mikrotik_router.jpg",
     ctaLabel: "Shop routers",
-    href: "/shop/catalog?cat=routers-gateways",
+    href: "/shop/category/routers-gateways",
     badge: "Routers",
   },
 ]

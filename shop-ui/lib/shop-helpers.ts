@@ -90,7 +90,12 @@ export function whatsappLink(number: string | undefined | null, text?: string): 
   return `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ""}`
 }
 
+/** The category hub page (server-rendered, indexable). The filterable view is catalogFilterHref. */
 export function categoryHref(slug: string): string {
+  return `/shop/category/${encodeURIComponent(slug)}`
+}
+
+export function catalogFilterHref(slug: string): string {
   return `/shop/catalog?cat=${encodeURIComponent(slug)}`
 }
 

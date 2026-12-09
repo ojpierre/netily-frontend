@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { notFound, useRouter } from "next/navigation"
 import { Check, ChevronRight, Minus, MessageCircle, Plus, ShieldCheck, ShoppingBag, Smartphone, Truck, Users } from "lucide-react"
@@ -10,6 +10,8 @@ import { PremiumFooter } from "@/shop-ui/components/premium-footer"
 import { ProductGallery } from "@/shop-ui/components/product-gallery"
 import { ProductDetailsAccordion } from "@/shop-ui/components/product-details-accordion"
 import { RelatedProducts } from "@/shop-ui/components/related-products"
+import { FaqList } from "@/shop-ui/components/seo-blocks"
+import type { QA } from "@/shop-ui/lib/shop-seo"
 import type { Product } from "@/shop-ui/lib/products"
 import { shopApi } from "@/shop-ui/lib/shop-api"
 import { featuredCatalog } from "@/shop-ui/lib/featured-catalog"
@@ -35,12 +37,21 @@ function sameCategory(all: Product[], p: Product, limit = 4) {
     .slice(0, limit)
 }
 
-export function ProductPageClient({ id }: { id: string }) {
+interface ProductPageClientProps {
+  id: string
+  /** Server-fetched product. When given, the page renders complete HTML and skips the client fetch. */
+  initialProduct?: Product | null
+  initialRelated?: Product[]
+  /** Answers built from the product data (shop-seo.ts). The same list is in the page's FAQPage schema. */
+  faqs?: QA[]
+}
+
+export function ProductPageClient({ id, initialProduct, initialRelated, faqs = [] }: ProductPageClientProps) {
   const router = useRouter()
   const { addItem } = useCart()
   const settings = useShopSettings()
-  const [product, setProduct] = useState<Product | null | undefined>(undefined) // undefined = loading, null = 404
-  const [related, setRelated] = useState<Product[]>([])
+  const [product, setProduct] = useState<Product | null | undefined>(initialProduct) // undefined = loading, null = 404
+  const [related, setRelated] = useState<Product[]>(initialRelated ?? [])
   const [loadError, setLoadError] = useState(false)
   const [qty, setQty] = useState(1)
   const [added, setAdded] = useState(false)
@@ -51,6 +62,7 @@ export function ProductPageClient({ id }: { id: string }) {
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
   useEffect(() => {
+    if (initialProduct !== undefined) return
     let cancelled = false
     setProduct(undefined)
     setLoadError(false)
@@ -88,28 +100,7 @@ export function ProductPageClient({ id }: { id: string }) {
     return () => {
       cancelled = true
     }
-  }, [id])
-
-  const jsonLd = useMemo(() => {
-    if (!product) return null
-    const stock = availability(product)
-    return {
-      "@context": "https://schema.org",
-      "@type": "Product",
-      name: product.name,
-      description: product.summary || product.description || product.longDescription,
-      sku: product.id,
-      ...(product.brand ? { brand: { "@type": "Brand", name: product.brand } } : {}),
-      ...(product.image ? { image: product.image } : {}),
-      offers: {
-        "@type": "Offer",
-        price: product.price,
-        priceCurrency: product.currency || "KES",
-        availability: stock.inStock ? "https://schema.org/InStock" : "https://schema.org/PreOrder",
-        url: `${SITE_URL}/shop/product/${product.id}`,
-      },
-    }
-  }, [product])
+  }, [id, initialProduct])
 
   const shell = (children: React.ReactNode) => (
     <main className="min-h-screen bg-white text-[#17252d]">
@@ -205,8 +196,6 @@ export function ProductPageClient({ id }: { id: string }) {
 
   return shell(
     <>
-      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />}
-
       <div className="mx-auto max-w-7xl px-4 pb-4 pt-[96px] sm:px-6 lg:px-8 lg:pt-[104px]">
         <nav aria-label="Breadcrumb" className="pt-5">
           <ol className="flex flex-wrap items-center gap-1.5 text-xs text-[#56656f]">
@@ -394,6 +383,8 @@ export function ProductPageClient({ id }: { id: string }) {
           ))}
         </ul>
       </section>
+
+      <FaqList faqs={faqs} title={`Questions about the ${p.name}`} id="product-questions" />
 
       <RelatedProducts products={related} />
     </>,
