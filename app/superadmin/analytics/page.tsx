@@ -5,7 +5,6 @@ import {
   BarChart3,
   Loader2,
   TrendingUp,
-  TrendingDown,
   Users,
   DollarSign,
   AlertTriangle,
@@ -68,6 +67,16 @@ export default function AnalyticsPage() {
 
   const maxRev = Math.max(...revenue.map((r) => r.revenue), 1)
   const maxGrowth = Math.max(...growth.map((g) => g.new_tenants), 1)
+  const thisMonth = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Nairobi",
+    year: "numeric",
+    month: "2-digit",
+  }).format(new Date())
+  const currentRevenue = revenue.find((item) => item.month === thisMonth)
+  const mrr = planDist.reduce((sum, plan) => sum + (Number(plan.monthly_revenue) || 0), 0)
+  const activeTenants = churn?.active ?? 0
+  const revenuePerActiveTenant = activeTenants ? mrr / activeTenants : 0
+  const currentGrowth = growth.find((item) => item.month === thisMonth)
 
   if (loading) {
     return (
@@ -100,18 +109,24 @@ export default function AnalyticsPage() {
         </Button>
       </div>
 
-      {/* Churn summary cards */}
+      {/* Platform owner KPIs */}
       {churn && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-4">
+          <MetricCard label="Total Tenants" value={churn.total} icon={Building2} color="violet" />
           <MetricCard label="Active Tenants" value={churn.active} icon={Building2} color="emerald" />
-          <MetricCard label="Trial" value={churn.trial} icon={Users} color="blue" />
-          <MetricCard label="Churn Rate" value={`${churn.churn_rate}%`} icon={AlertTriangle} color="red" />
+          <MetricCard label="On Trial" value={churn.trial} icon={Users} color="blue" />
+          <MetricCard label="Platform MRR" value={kes(mrr)} icon={DollarSign} color="emerald" />
+          <MetricCard label="Collected This Month" value={kes(currentRevenue?.revenue ?? 0)} icon={TrendingUp} color="violet" />
+          <MetricCard label="Payments This Month" value={currentRevenue?.count ?? 0} icon={DollarSign} color="amber" />
+          <MetricCard label="Inactive Tenant Share" value={`${churn.churn_rate}%`} icon={AlertTriangle} color="red" />
           <MetricCard
             label="Trial Conversion"
             value={`${churn.conversion_rate}%`}
             icon={TrendingUp}
             color="violet"
           />
+          <MetricCard label="MRR per Active Tenant" value={kes(revenuePerActiveTenant)} icon={Users} color="blue" />
+          <MetricCard label="New Tenants This Month" value={`+${currentGrowth?.new_tenants ?? 0}`} icon={TrendingUp} color="emerald" />
         </div>
       )}
 
@@ -120,7 +135,7 @@ export default function AnalyticsPage() {
         <CardHeader>
           <CardTitle className="text-white text-base flex items-center gap-2">
             <DollarSign className="w-4 h-4 text-emerald-400" />
-            Monthly Revenue (Last 12 months)
+            Collected Subscription Payments (Last 12 months)
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -151,7 +166,7 @@ export default function AnalyticsPage() {
         <CardHeader>
           <CardTitle className="text-white text-base flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-violet-400" />
-            Tenant Growth (Last 12 months)
+            Tenant Growth (Last 12 months, cumulative through each month)
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -192,11 +207,11 @@ export default function AnalyticsPage() {
                   <div key={p.plan_code} className="flex items-center justify-between">
                     <div>
                       <p className="text-sm text-white font-medium">{p.plan_name}</p>
-                      <p className="text-xs text-slate-500">{kes(p.price_monthly)}/mo</p>
+                      <p className="text-xs text-slate-500">{kes(p.price_monthly)}/mo · {p.trial_count ?? 0} trial</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm text-white">{p.subscriber_count} subscribers</p>
-                      <p className="text-xs text-emerald-400">{kes(p.monthly_revenue)} MRR</p>
+                      <p className="text-sm text-white">{p.active_count ?? p.subscriber_count} active · {p.subscriber_count} total</p>
+                      <p className="text-xs text-emerald-400">{kes(p.monthly_revenue)} estimated MRR</p>
                     </div>
                   </div>
                 ))}
