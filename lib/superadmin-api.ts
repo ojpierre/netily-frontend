@@ -837,6 +837,8 @@ export interface PlanDistribution {
   plan_name: string
   plan_code: string
   subscriber_count: number
+  active_count: number
+  trial_count: number
   monthly_revenue: number
   price_monthly: number
 }
