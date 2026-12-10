@@ -54,6 +54,21 @@ export interface ShopCategory {
   product_count?: number
 }
 
+/** A hero slider banner (GET /shop/banners/). Managed in the superadmin shop console. */
+export interface ShopBanner {
+  id: number
+  title: string
+  subtitle: string
+  eyebrow: string
+  badge: string
+  ctaLabel: string
+  ctaHref: string
+  image: string
+  imageAlt: string
+  layout: "product" | "photo"
+  theme: string
+}
+
 export interface PublicShopSettings {
   store_name: string
   announcement_text: string
@@ -126,6 +141,9 @@ export const shopApi = {
       `/shop/products/${qs ? `?${qs}` : ""}`
     )
     return { ...r, results: r.results.map(normalizeProduct) as Product[] }
+  },
+  async getBanners() {
+    return request<ShopBanner[]>("/shop/banners/")
   },
   async getCategories() {
     return request<ShopCategory[]>("/shop/categories/")

@@ -4,7 +4,7 @@ import { PremiumFooter } from "@/shop-ui/components/premium-footer"
 import { ShopStorefront } from "@/shop-ui/components/shop-storefront"
 import { JsonLd } from "@/shop-ui/components/seo-blocks"
 import { ShopCatalogSeed } from "@/shop-ui/lib/use-shop-catalog"
-import { getShopSnapshot } from "@/shop-ui/lib/shop-server"
+import { getShopBanners, getShopSnapshot } from "@/shop-ui/lib/shop-server"
 import { shopHomeJsonLd, SHOP_NAME, SHOP_URL } from "@/shop-ui/lib/shop-seo"
 
 export const revalidate = 600
@@ -21,13 +21,13 @@ export const metadata: Metadata = {
 }
 
 export default async function Home() {
-  const snapshot = await getShopSnapshot()
+  const [snapshot, banners] = await Promise.all([getShopSnapshot(), getShopBanners()])
   return (
     <main className="min-h-screen bg-white">
       <JsonLd data={shopHomeJsonLd(snapshot.categories, snapshot.settings)} />
       <Navigation />
       <ShopCatalogSeed value={snapshot}>
-        <ShopStorefront />
+        <ShopStorefront banners={banners} />
       </ShopCatalogSeed>
       <PremiumFooter />
     </main>

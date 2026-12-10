@@ -1,5 +1,5 @@
 import { superadminApi, type ShopSettings } from "@/lib/superadmin-api"
-import type { AdminCategory, AdminOrder, AdminProduct, Page, ShopStats, StarterCatalogImport, StarterCatalogStatus } from "./types"
+import type { AdminBanner, AdminCategory, AdminOrder, AdminProduct, Page, ShopStats, StarterCatalogImport, StarterCatalogStatus } from "./types"
 
 /** Everything the console needs from the backend. The console takes this as a prop so it can run without a server. */
 export interface ShopAdminApi {
@@ -19,6 +19,12 @@ export interface ShopAdminApi {
   updateCategory(id: number, data: Record<string, unknown>): Promise<AdminCategory>
   deleteCategory(id: number): Promise<void>
   uploadImage(file: File, onProgress?: (percent: number) => void): Promise<{ url: string }>
+  /** Hero slider banners. Optional so a console without a backend can leave them out. */
+  listBanners?(): Promise<AdminBanner[]>
+  createBanner?(data: Record<string, unknown>): Promise<AdminBanner>
+  updateBanner?(id: number, data: Record<string, unknown>): Promise<AdminBanner>
+  deleteBanner?(id: number): Promise<void>
+  reorderBanners?(ids: number[]): Promise<AdminBanner[]>
   /** Optional, so a console without a backend can leave the starter catalogue out. */
   getStarterCatalog?(): Promise<StarterCatalogStatus>
   importStarterCatalog?(): Promise<StarterCatalogImport>
@@ -47,6 +53,11 @@ export const shopAdminApi: ShopAdminApi = {
   updateCategory: (id, data) => superadminApi.shopRequest(`/shop/admin/categories/${id}/`, json("PATCH", data)),
   deleteCategory: (id) => superadminApi.deleteShopCategory(id),
   uploadImage: (file, onProgress) => superadminApi.uploadShopImage(file, onProgress),
+  listBanners: () => superadminApi.shopRequest("/shop/admin/banners/"),
+  createBanner: (data) => superadminApi.shopRequest("/shop/admin/banners/", json("POST", data)),
+  updateBanner: (id, data) => superadminApi.shopRequest(`/shop/admin/banners/${id}/`, json("PATCH", data)),
+  deleteBanner: (id) => superadminApi.shopRequest(`/shop/admin/banners/${id}/`, { method: "DELETE" }),
+  reorderBanners: (ids) => superadminApi.shopRequest("/shop/admin/banners/reorder/", json("POST", { ids })),
   getStarterCatalog: () => superadminApi.shopRequest("/shop/admin/catalog/"),
   importStarterCatalog: () => superadminApi.shopRequest("/shop/admin/catalog/", json("POST", {})),
 }

@@ -79,7 +79,7 @@ function SettingsForm({ api, settings, onSaved }: { api: ShopAdminApi; settings:
     <form noValidate onSubmit={(e) => { e.preventDefault(); void save() }} className="space-y-5">
       <PageHeader
         title="Storefront"
-        description="The home page banner, contact details, delivery and checkout settings."
+        description="The standard hero, contact details, delivery and checkout settings. Hero slides live in the Banners tab."
         actions={
           <>
             <a href="/shop" target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/60 px-4 text-sm font-medium text-slate-100 hover:bg-slate-800">
@@ -101,7 +101,7 @@ function SettingsForm({ api, settings, onSaved }: { api: ShopAdminApi; settings:
             <Field label="Announcement" error={errors.announcement_text} className="sm:col-span-2" hint={`${form.announcement_text.length}/240`}>{text("announcement_text", { max: 240, placeholder: "Free delivery in Nairobi on orders over KSh 10,000" })}</Field>
           </Block>
 
-          <Block title="Home page banner" description="The first thing customers see on the shop home page.">
+          <Block title="Standard hero" description="Shown on the shop home page when no banners are live. The headline is also the page's main heading for search engines, even while banners show.">
             <Field label="Small heading above the title" error={errors.hero_eyebrow}>{text("hero_eyebrow", { max: 120 })}</Field>
             <Field label="Store name" error={errors.store_name}>{text("store_name", { max: 120 })}</Field>
             <Field label="Headline" error={errors.hero_title} className="sm:col-span-2">{text("hero_title", { max: 180 })}</Field>

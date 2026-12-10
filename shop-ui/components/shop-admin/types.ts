@@ -109,7 +109,7 @@ export type StarterCatalogImport = {
   status: StarterCatalogStatus
 }
 
-export type Tab = "overview" | "products" | "categories" | "orders" | "storefront"
+export type Tab = "overview" | "products" | "categories" | "banners" | "orders" | "storefront"
 
 export type ProductFilterPreset = {
   status?: "all" | "live" | "hidden"
@@ -166,3 +166,27 @@ export const formatDateTime = (iso?: string | null) =>
   iso
     ? new Date(iso).toLocaleString("en-KE", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
     : ""
+
+export type BannerStatus = "live" | "scheduled" | "ended" | "hidden"
+
+/** A hero slider banner as the superadmin API returns it (snake_case). */
+export type AdminBanner = {
+  id: number
+  title: string
+  subtitle: string
+  eyebrow: string
+  badge: string
+  cta_label: string
+  cta_href: string
+  image: string
+  image_alt: string
+  layout: "product" | "photo"
+  theme: string
+  starts_at: string | null
+  ends_at: string | null
+  is_active: boolean
+  sort_order: number
+  status: BannerStatus
+  created_at: string
+  updated_at: string
+}

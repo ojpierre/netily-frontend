@@ -27,6 +27,8 @@ import {
 } from "@/shop-ui/lib/shop-helpers"
 import { useShopSettings } from "@/shop-ui/lib/use-shop-settings"
 import { HeroSection } from "./hero-section"
+import { BannerSlider } from "./banner-slider"
+import type { ShopBanner } from "@/shop-ui/lib/shop-api"
 import { CategoryGrid } from "./category-grid"
 import { ProductCard, ProductCardSkeleton } from "./product-card"
 import { ProductArt } from "./product-art"
@@ -101,7 +103,8 @@ function SectionHeader({ eyebrow, title, copy, href, cta }: { eyebrow?: string; 
   )
 }
 
-export function ShopStorefront() {
+/** banners come from the server (app/shop/page.tsx). With none live, the classic hero shows. */
+export function ShopStorefront({ banners = [] }: { banners?: ShopBanner[] }) {
   const { products, categories, loading } = useShopCatalog()
   const settings = useShopSettings()
   const railRef = useRef<HTMLUListElement>(null)
@@ -140,7 +143,15 @@ export function ShopStorefront() {
 
   return (
     <div className="bg-white pt-[96px] text-[#17252d] lg:pt-[104px]">
-      <HeroSection settings={settings} products={products} stats={{ products: products.length, categories: cats.length, brands: namedBrands.length }} />
+      {banners.length > 0 ? (
+        <>
+          {/* The slides carry h2s; the page still needs one h1 for search engines and screen readers. */}
+          <h1 className="sr-only">{settings?.hero_title?.trim() || "Network equipment shop in Kenya: routers, fibre and Wi-Fi"}</h1>
+          <BannerSlider banners={banners} />
+        </>
+      ) : (
+        <HeroSection settings={settings} products={products} stats={{ products: products.length, categories: cats.length, brands: namedBrands.length }} />
+      )}
 
       {/* Trust strip */}
       <section aria-label="Why buy here" className="border-b border-[#dce4e8] bg-white">

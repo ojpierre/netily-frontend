@@ -7,7 +7,7 @@
 // empty, the same rule the browser follows (use-shop-catalog.ts).
 import { cache } from "react"
 import { normalizeProduct, type Product } from "./products"
-import type { PublicShopSettings, ShopCategory } from "./shop-api"
+import type { PublicShopSettings, ShopBanner, ShopCategory } from "./shop-api"
 import { featuredCatalog, featuredCategories } from "./featured-catalog"
 
 export const REVALIDATE = 600
@@ -85,4 +85,14 @@ export const getRelatedProducts = cache(async (product: Product, limit = 4): Pro
     .filter((x) => x.id !== product.id && (x.categorySlug ? x.categorySlug === product.categorySlug : x.category === product.category))
     .sort((a, b) => Number(!!b.isFeatured) - Number(!!a.isFeatured))
     .slice(0, limit)
+})
+
+/** Live hero banners. Empty on any failure, so the storefront falls back to the classic hero. */
+export const getShopBanners = cache(async (): Promise<ShopBanner[]> => {
+  try {
+    const banners = await get<ShopBanner[]>("/shop/banners/")
+    return Array.isArray(banners) ? banners.filter((b) => b && b.title) : []
+  } catch {
+    return []
+  }
 })

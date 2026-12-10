@@ -1,9 +1,10 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { AlertTriangle, BarChart3, FolderTree, LayoutTemplate, Package, RefreshCw, ShoppingBag } from "lucide-react"
+import { AlertTriangle, BarChart3, FolderTree, GalleryHorizontalEnd, LayoutTemplate, Package, RefreshCw, ShoppingBag } from "lucide-react"
 import { toast } from "sonner"
 import { shopAdminApi, fetchAllProducts, type ShopAdminApi } from "./shop-admin/api"
+import { BannersTab } from "./shop-admin/banners-tab"
 import { CategoriesTab } from "./shop-admin/categories-tab"
 import { OrdersTab } from "./shop-admin/orders-tab"
 import { OverviewTab } from "./shop-admin/overview-tab"
@@ -20,6 +21,7 @@ const TABS: { id: Tab; label: string; icon: typeof Package }[] = [
   { id: "overview", label: "Overview", icon: BarChart3 },
   { id: "products", label: "Products", icon: Package },
   { id: "categories", label: "Categories", icon: FolderTree },
+  { id: "banners", label: "Banners", icon: GalleryHorizontalEnd },
   { id: "orders", label: "Orders", icon: ShoppingBag },
   { id: "storefront", label: "Storefront", icon: LayoutTemplate },
 ]
@@ -242,6 +244,7 @@ export function ShopManagement({ api = shopAdminApi }: { embedded?: boolean; api
             onRemove={(id) => setCategories((list) => list.filter((c) => c.id !== id))}
           />
         )}
+        {tab === "banners" && <BannersTab api={api} categories={categories} />}
         {tab === "orders" && <OrdersTab api={api} stats={stats} refreshKey={0} onChanged={refreshOrdersData} />}
         {tab === "storefront" && <StorefrontSettingsTab api={api} settings={settings} loading={loading} onSaved={setSettings} />}
       </div>
