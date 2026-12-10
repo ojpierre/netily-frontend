@@ -3,52 +3,21 @@
 import React, { useEffect, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 import { Sparkles } from "lucide-react"
-import { aiApi, type AiStatus } from "@/lib/ai-assistant-api"
+import { ASK_EVENT, useAssistantStatus } from "./assistant-bus"
 import { AssistantPanel } from "./assistant-panel"
-
-const MISS_KEY = "netily-ai-status-miss"
-const MISS_TTL_MS = 10 * 60 * 1000
-
-function recentlyMissed() {
-  try {
-    const t = Number(sessionStorage.getItem(MISS_KEY))
-    return !!t && Date.now() - t < MISS_TTL_MS
-  } catch {
-    return false
-  }
-}
 
 /**
  * Floating "Netily Assistant" button + side panel. Renders nothing until
  * /ai/status/ reports `enabled: true` (hidden on 404 / 401 / 403 / network errors).
- * Mounted once in app/admin/layout.tsx. Shortcut: Ctrl/Cmd+J.
+ * Mounted once in app/admin/layout.tsx. Shortcut: Ctrl/Cmd+J. Other components
+ * open it with a question through askAssistant() (see assistant-bus).
  */
 export function AssistantLauncher() {
   const pathname = usePathname()
-  const [status, setStatus] = useState<AiStatus | null>(null)
+  const status = useAssistantStatus()
   const [open, setOpen] = useState(false)
+  const [pending, setPending] = useState<{ id: number; text: string } | null>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (recentlyMissed()) return
-    let alive = true
-    aiApi
-      .getStatus()
-      .then((s) => {
-        if (!alive) return
-        if (s && s.enabled) setStatus(s)
-      })
-      .catch(() => {
-        try {
-          sessionStorage.setItem(MISS_KEY, String(Date.now()))
-        } catch {
-          /* storage unavailable */
-        }
-      })
-    return () => {
-      alive = false
-    }
-  }, [])
 
   const available = !!status
   useEffect(() => {
@@ -59,8 +28,18 @@ export function AssistantLauncher() {
         setOpen((o) => !o)
       }
     }
+    const onAsk = (e: Event) => {
+      const text = (e as CustomEvent<{ message?: string }>).detail?.message
+      if (typeof text !== "string" || !text.trim()) return
+      setPending({ id: Date.now(), text })
+      setOpen(true)
+    }
     window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
+    window.addEventListener(ASK_EVENT, onAsk)
+    return () => {
+      window.removeEventListener("keydown", onKey)
+      window.removeEventListener(ASK_EVENT, onAsk)
+    }
   }, [available])
 
   if (!status) return null
@@ -87,6 +66,8 @@ export function AssistantLauncher() {
         status={status}
         pathname={pathname}
         returnFocusRef={buttonRef}
+        pendingQuestion={pending}
+        onPendingQuestionSent={() => setPending(null)}
       />
     </>
   )

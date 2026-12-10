@@ -63,6 +63,9 @@ export interface AssistantPanelProps {
   initialView?: "chat" | "history"
   initialInsights?: AiInsight[]
   initialConversations?: AiConversationSummary[]
+  /** A question asked from elsewhere (the greeting card); sent as the first message of a new chat. */
+  pendingQuestion?: { id: number; text: string } | null
+  onPendingQuestionSent?: () => void
 }
 
 let tempId = 0
@@ -91,6 +94,8 @@ export function AssistantPanel({
   initialView = "chat",
   initialInsights,
   initialConversations,
+  pendingQuestion,
+  onPendingQuestionSent,
 }: AssistantPanelProps) {
   const [view, setView] = useState<"chat" | "history">(initialView)
   const [messages, setMessages] = useState<UiMessage[]>(initialMessages ?? [])
@@ -156,11 +161,17 @@ export function AssistantPanel({
   }, [])
 
   const send = useCallback(
-    async (raw: string, opts?: { retry?: boolean }) => {
+    async (raw: string, opts?: { retry?: boolean; fresh?: boolean }) => {
       const text = raw.trim().slice(0, MAX_CHARS)
       if (!text || sending) return
       setError(null)
-      if (!opts?.retry) {
+      if (opts?.fresh) {
+        // A new topic from outside the panel: start a clean chat.
+        setView("chat")
+        setConversationId(null)
+        setMessages([{ id: nextTemp(), role: "user", content: text }])
+        setInput("")
+      } else if (!opts?.retry) {
         setMessages((m) => [...m, { id: nextTemp(), role: "user", content: text }])
         setInput("")
       }
@@ -168,7 +179,7 @@ export function AssistantPanel({
       try {
         const res = await client.chat({
           message: text,
-          conversation_id: conversationId,
+          conversation_id: opts?.fresh ? null : conversationId,
           page_context: pathname ?? null,
         })
         setConversationId(res.conversation_id)
@@ -196,6 +207,15 @@ export function AssistantPanel({
     },
     [client, conversationId, pathname, sending],
   )
+
+  // A question asked from the greeting card: send once, after any reply in flight.
+  const lastPendingId = useRef<number | null>(null)
+  useEffect(() => {
+    if (!open || !pendingQuestion || sending || lastPendingId.current === pendingQuestion.id) return
+    lastPendingId.current = pendingQuestion.id
+    void send(pendingQuestion.text, { fresh: true })
+    onPendingQuestionSent?.()
+  }, [open, pendingQuestion, sending, send, onPendingQuestionSent])
 
   const loadHistory = useCallback(async () => {
     setHistoryError(false)

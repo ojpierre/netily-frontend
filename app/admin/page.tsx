@@ -51,7 +51,7 @@ import { RevenueStatCard } from "@/components/ui/revenue-stat-card"
 import { DashboardKpiCards } from "@/components/admin/dashboard-kpi-cards"
 import { DashboardQuickActions } from "@/components/admin/dashboard-quick-actions"
 import { DashboardActivityFeed } from "@/components/admin/dashboard-activity-feed"
-import { InsightCards } from "@/components/ai-assistant"
+import { GreetingAskBar, InsightCards } from "@/components/ai-assistant"
 import { PaymentTicker } from "@/components/ui/payment-ticker"
 import type {
   AuditLog,
@@ -660,6 +660,9 @@ export default function AdminDashboard() {
                 month: "long",
               })}
             </p>
+
+            {/* Ask the Netily Assistant (renders nothing unless it is enabled for this role) */}
+            <GreetingAskBar className="apple-hello-sub mt-6" />
           </div>
 
           {/* Refresh button - positioned top-right */}
