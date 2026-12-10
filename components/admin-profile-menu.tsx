@@ -55,7 +55,7 @@ const GOOGLE_REVIEW_URL = process.env.NEXT_PUBLIC_GOOGLE_REVIEW_URL || "https://
 const spring = { type: "spring", stiffness: 420, damping: 30, mass: 0.7 } as const
 const HIGHLIGHT_SPRING = { type: "spring", stiffness: 500, damping: 38 } as const
 
-type ProfileUser = {
+export type ProfileUser = {
   username?: string | null
   first_name?: string | null
   last_name?: string | null
@@ -201,7 +201,7 @@ export function AdminProfileMenu({
       }}
     >
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="flex h-9 shrink-0 items-center gap-1 px-1 sm:gap-2 sm:px-2" aria-label="Open account menu">
+        <Button variant="ghost" className="flex h-9 shrink-0 items-center gap-1 px-1 @min-[34rem]:gap-2 @min-[34rem]:px-2" aria-label="Open account menu">
           <motion.span
             className="relative inline-flex"
             whileHover={{ scale: 1.07 }}
@@ -219,11 +219,11 @@ export function AdminProfileMenu({
               transition={spring}
             />
           </motion.span>
-          <span className="hidden min-w-0 flex-col items-start leading-tight md:flex">
+          <span className="hidden min-w-0 flex-col items-start leading-tight @min-[64rem]:flex">
             <span className="max-w-[140px] truncate text-sm font-medium">{name}</span>
             <span className="text-xs text-muted-foreground">{roleLabel(user)}</span>
           </span>
-          <motion.span className="hidden sm:inline-flex" animate={{ rotate: open ? 180 : 0 }} transition={spring}>
+          <motion.span className="hidden @min-[34rem]:inline-flex" animate={{ rotate: open ? 180 : 0 }} transition={spring}>
             <ChevronDown className="h-4 w-4 text-muted-foreground" />
           </motion.span>
         </Button>

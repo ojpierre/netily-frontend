@@ -33,7 +33,6 @@ import {
   Server,
   Box,
   Router as RouterIcon,
-  Globe,
   Truck,
   Warehouse,
   Receipt,
@@ -78,7 +77,8 @@ import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { TrialCountdownCompact } from "@/components/trial-countdown"
-import { ProviderBalanceButton, SmsBalanceButton, SubscriptionCountdown, subscriptionDeadline } from "@/components/admin/header-status"
+import { subscriptionDeadline } from "@/components/admin/header-status"
+import { AdminHeader } from "@/components/admin/admin-header"
 import { BuySmsSheet } from "@/components/sms/buy-sms-sheet"
 import { isOwnProviderBalance, ProviderBalanceSheet, type ProviderBalance } from "@/components/sms/provider-balance-sheet"
 import { TrialGuard } from "@/components/trial-guard"
@@ -90,23 +90,14 @@ import { AdminOnboardingTour } from "@/components/admin-onboarding-tour"
 import { WhatsNewPopup } from "@/components/whats-new-popup"
 import { useWrappedStatus } from "@/lib/wrapped/use-wrapped-status"
 import { AdminAnniversaryBar, AdminAnniversaryConfetti } from "@/components/admin-anniversary"
-import { AdminProfileMenu } from "@/components/admin-profile-menu"
 import { MotionThemeBackdrop } from "@/components/motion-theme-backdrop"
 import { InternetilyLogo } from "@/components/internetily-logo"
-import { RingingIcon } from "@/components/ringing"
 import { SITE_URL } from "@/lib/brand"
 import { SessionInactivityGuard } from "@/components/session-inactivity-guard"
 import { submitLead } from "@/lib/api"
 import { clearPostLoginPath, rememberPostLoginPath } from "@/lib/post-login-redirect"
 import { usePwaInstall } from "@/hooks/use-pwa-install"   // ← ADDED
 import { toast } from "sonner"                            // ← ADDED
-import {
-  HoverLift,
-  MotionIcon,
-  HeaderSearchButton,
-  AnimatedThemeToggle,
-  AnimatedBellBadge,
-} from "@/components/admin-header-motion"
 import {
   ADMIN_ROLES,
   ENGAGEMENT_ROLES,
@@ -1216,7 +1207,6 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
   const breadcrumbSections = filteredSections.filter((section) => section.items.length >= SIDEBAR_BREADCRUMB_MIN_ITEMS)
   const routeAccessRule = getAccessRuleForPath(pathname)
   const topbarDeadline = subscriptionDeadline(topbarSubscription, topbarUsage)
-  const showStatusZone = Boolean(topbarSmsWallet || providerBalance || topbarDeadline)
   const trimmedSearchQuery = searchQuery.trim()
   const allPageResults: AdminSearchResult[] = [
     ...filteredSections.flatMap((section) =>
@@ -1521,90 +1511,23 @@ function AdminLayoutContent({ children }: { children: React.ReactNode }) {
             sidebarCollapsed ? "lg:pl-24" : "lg:pl-72"
           }`}
         >
-          {/* Top navigation bar: three zones (find, status, actions) spread end to end. */}
-          <header className={`netily-admin-header fixed inset-x-0 top-0 z-40 flex h-14 min-w-0 items-center justify-between gap-2 border-b border-border bg-card/95 px-2 shadow-sm backdrop-blur-xl sm:h-16 sm:gap-3 sm:px-4 lg:top-4 lg:right-6 lg:rounded-2xl lg:border lg:px-6 lg:shadow-xl lg:shadow-black/5 dark:lg:shadow-black/25 ${sidebarCollapsed ? "lg:left-24" : "lg:left-72"}`}>
-            {/* Find: menu and search */}
-            <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-none md:basis-[clamp(15rem,30vw,28rem)]">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 shrink-0 lg:hidden"
-                onClick={() => setSidebarOpen(true)}
-                aria-label="Open menu"
-              >
-                <Menu className="w-5 h-5" />
-              </Button>
-              <div className="min-w-0 flex-1">
-                <HeaderSearchButton onClick={() => setSearchOpen(true)} />
-              </div>
-            </div>
-
-            {/* Status: SMS balance and the one subscription countdown */}
-            {showStatusZone && (
-              <div role="group" aria-label="Account status" className="hidden min-w-0 flex-1 items-center justify-center gap-2 sm:flex">
-                {topbarSmsWallet ? (
-                  <SmsBalanceButton units={Number(topbarSmsWallet.sms_units || 0)} onTopUp={() => setBuySmsOpen(true)} />
-                ) : providerBalance ? (
-                  <ProviderBalanceButton balance={providerBalance} onOpen={() => setProviderSheetOpen(true)} />
-                ) : null}
-                {topbarDeadline && (
-                  <div className="hidden md:block">
-                    <SubscriptionCountdown deadline={topbarDeadline} now={topbarNow} />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Actions */}
-            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-              <HoverLift className="hidden sm:inline-flex">
-                <Button
-                  asChild
-                  variant="outline"
-                  size="sm"
-                  className="h-9 shrink-0 border-primary/20 bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
-                >
-                  <Link href="/customer/login">
-                    <MotionIcon hover={{ rotate: 360, transition: { duration: 0.8, ease: "easeInOut" } }} className="mr-2">
-                      <Globe className="h-4 w-4" />
-                    </MotionIcon>
-                    <span className="hidden xl:inline">Customer Portal</span>
-                    <span className="xl:hidden">Portal</span>
-                  </Link>
-                </Button>
-              </HoverLift>
-
-              {/* Theme Toggle */}
-              <div className="hidden min-[380px]:block">
-                <AnimatedThemeToggle />
-              </div>
-
-              {/* Notifications */}
-              <Link href="/admin/notifications" aria-label={unreadNotifCount > 0 ? `Notifications, ${unreadNotifCount} unread` : "Notifications"}>
-                <HoverLift
-                  lift={0}
-                  scale={1.08}
-                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-accent hover:text-accent-foreground"
-                >
-                  <MotionIcon hover={{ rotate: [0, -16, 14, -10, 6, 0], transition: { duration: 0.6, ease: "easeInOut" } }}>
-                    <RingingIcon count={unreadNotifCount}>
-                      <Bell className="h-5 w-5" />
-                    </RingingIcon>
-                  </MotionIcon>
-                  <AnimatedBellBadge count={unreadNotifCount} />
-                </HoverLift>
-              </Link>
-
-              {/* User menu */}
-              <AdminProfileMenu
-                user={user}
-                canInstall={canInstall}
-                onInstall={handleInstallApp}
-                onOpenSearch={() => setSearchOpen(true)}
-                onLogout={logout}
-              />
-            </div>
-          </header>
+          {/* Top navigation bar: find, status and actions, laid out by its own width. */}
+          <AdminHeader
+            className={sidebarCollapsed ? "lg:left-24" : "lg:left-72"}
+            onOpenMenu={() => setSidebarOpen(true)}
+            onOpenSearch={() => setSearchOpen(true)}
+            smsUnits={topbarSmsWallet ? Number(topbarSmsWallet.sms_units || 0) : null}
+            onTopUpSms={() => setBuySmsOpen(true)}
+            providerBalance={topbarSmsWallet ? null : providerBalance}
+            onOpenProviderBalance={() => setProviderSheetOpen(true)}
+            deadline={topbarDeadline}
+            now={topbarNow}
+            unreadNotifications={unreadNotifCount}
+            user={user}
+            canInstall={canInstall}
+            onInstall={handleInstallApp}
+            onLogout={logout}
+          />
 
           <BuySmsSheet
             open={buySmsOpen}

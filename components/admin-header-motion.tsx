@@ -76,14 +76,17 @@ export function HeaderSearchButton({ onClick }: { onClick: () => void }) {
         tap: { scale: 0.985 },
       }}
       transition={spring}
-      className="relative flex h-9 w-full min-w-0 items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2 text-left text-sm text-muted-foreground shadow-sm transition-colors hover:border-primary/40 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 dark:border-slate-700 dark:bg-slate-900 sm:h-10 sm:px-3"
+      aria-label="Search pages, customers and routers"
+      title="Search (Ctrl K)"
+      className="relative flex h-9 w-9 min-w-0 items-center justify-center gap-2 rounded-md border border-slate-200 bg-slate-50 text-left text-sm text-muted-foreground shadow-sm transition-colors hover:border-primary/40 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 dark:border-slate-700 dark:bg-slate-900 @min-[34rem]:w-full @min-[34rem]:justify-start @min-[34rem]:h-10 @min-[34rem]:px-3"
     >
+      {/* Container queries: the admin header is the @container. */}
       <MotionIcon hover={{ scale: 1.2, rotate: -10 }} className="shrink-0">
         <Search className="h-4 w-4" />
       </MotionIcon>
-      <span className="min-w-0 flex-1 truncate sm:hidden">Search...</span>
-      <span className="hidden min-w-0 flex-1 truncate sm:block">Search pages, customers, routers...</span>
-      <kbd className="hidden shrink-0 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline-flex">
+      <span aria-hidden="true" className="hidden min-w-0 flex-1 truncate @min-[34rem]:block @min-[60rem]:hidden">Search...</span>
+      <span aria-hidden="true" className="hidden min-w-0 flex-1 truncate @min-[60rem]:block">Search pages, customers, routers...</span>
+      <kbd className="hidden shrink-0 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground @min-[52rem]:inline-flex">
         Ctrl K
       </kbd>
     </motion.button>
