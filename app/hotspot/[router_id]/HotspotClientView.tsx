@@ -116,6 +116,7 @@ interface PurchaseResponse {
   message: string
   expires_in?: number
   access_code?: string
+  password?: string
   expires_at?: string
   data_remaining_mb?: number
   speed?: string
@@ -374,6 +375,7 @@ interface VoucherRedeemResponse {
   message: string
   session_id: string
   access_code: string
+  password?: string
   expires_at: string
   plan_name: string
   voucher_remaining_value: number
@@ -416,6 +418,7 @@ async function claimFreeTrial(data: {
 }): Promise<{
   status: string
   access_code: string
+  password?: string
   expires_at: string
   duration_display: string
   plan_name: string
@@ -589,6 +592,7 @@ async function redeemHotspotLoyaltyPoints(data: {
 }): Promise<{
   status: string
   access_code: string
+  password?: string
   expires_at: string
   reward_minutes: number
   points_used: number
@@ -1150,7 +1154,7 @@ export default function HotspotClientView({
           const effectiveLoginUrl = getEffectiveLoginUrl(loginUrl, portalConfig)
           if (effectiveLoginUrl && result.access_code && targetDevice !== "tv") {
             setReturningToRouter(true)
-            submitRouterLoginConfirmed(routerId, effectiveLoginUrl, result.access_code, result.access_code)
+            submitRouterLoginConfirmed(routerId, effectiveLoginUrl, result.access_code, result.password || result.access_code)
           }
           return
         }
@@ -1277,7 +1281,7 @@ export default function HotspotClientView({
       const effectiveLoginUrl = getEffectiveLoginUrl(loginUrl, portalConfig)
       if (effectiveLoginUrl && result.access_code && targetDevice !== "tv") {
         setReturningToRouter(true)
-        submitRouterLoginConfirmed(routerId, effectiveLoginUrl, result.access_code, result.access_code)
+        submitRouterLoginConfirmed(routerId, effectiveLoginUrl, result.access_code, result.password || result.access_code)
       }
     } catch (err: any) {
       if (err.message?.includes('already used') || err.message?.includes('already claimed')) {
@@ -1414,7 +1418,7 @@ export default function HotspotClientView({
       const effectiveLoginUrl = getEffectiveLoginUrl(loginUrl, portalConfig)
       if (effectiveLoginUrl && result.access_code && targetDevice !== "tv") {
         setReturningToRouter(true)
-        submitRouterLoginConfirmed(routerId, effectiveLoginUrl, result.access_code, result.access_code)
+        submitRouterLoginConfirmed(routerId, effectiveLoginUrl, result.access_code, result.password || result.access_code)
       }
     } catch (err: unknown) {
       setVoucherError(err instanceof Error ? err.message : "Voucher redemption failed")
@@ -1633,7 +1637,7 @@ export default function HotspotClientView({
       const effectiveLoginUrl = getEffectiveLoginUrl(loginUrl, portalConfig)
       if (effectiveLoginUrl && result.access_code) {
         setReturningToRouter(true)
-        submitRouterLoginConfirmed(routerId, effectiveLoginUrl, result.access_code, result.access_code)
+        submitRouterLoginConfirmed(routerId, effectiveLoginUrl, result.access_code, result.password || result.access_code)
       }
     } catch (err: any) {
       setRedeemError(err.message || 'Redemption failed. Try again.')
