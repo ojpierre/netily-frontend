@@ -898,6 +898,20 @@ export default function HotspotClientView({
   // ══════════════════════════════════════════════════════════════════════════
   const [autoLoginCreds, setAutoLoginCreds] = useState<{ username: string; password: string } | null>(null)
 
+  // Auto-open one no-reward ad per page load, after auto-reconnect resolves.
+  const autoAdShownRef = useRef(false)
+  useEffect(() => {
+    if (autoAdShownRef.current || embedPreview || !availableAd) return
+    if (availableAd.reward_enabled && availableAd.reward_minutes > 0) return
+    if (!autoLoginChecked || autoLoginCreds || returningToRouter) return
+    if (paymentStatus !== "idle" || showPaymentModal || showPhoneModal || showRedeemModal) return
+    autoAdShownRef.current = true
+    setAdCompleted(false)
+    setAdError(null)
+    setShowAdModal(true)
+  }, [availableAd, embedPreview, autoLoginChecked, autoLoginCreds, returningToRouter,
+    paymentStatus, showPaymentModal, showPhoneModal, showRedeemModal])
+
   // 🔥 FIX 2: preconnect on mount — place as the FIRST effect in the component
   useEffect(() => {
     const origin = window.location.origin

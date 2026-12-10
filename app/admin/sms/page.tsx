@@ -311,6 +311,15 @@ const STAT_COLORS: Record<string, string> = {
   purple:  'bg-purple-100 text-purple-600 dark:bg-purple-500/15 dark:text-purple-400',
 }
 
+// Normalize a typed number to +<digits>. Returns null when it cannot be a phone number.
+const normalizeCustomPhone = (raw: string): string | null => {
+  let digits = raw.replace(/\D/g, '')
+  if (/^0\d{9}$/.test(digits)) digits = '254' + digits.slice(1)
+  else if (/^[17]\d{8}$/.test(digits)) digits = '254' + digits
+  return /^\d{9,15}$/.test(digits) ? '+' + digits : null
+}
+const last9 = (phone: string) => phone.replace(/\D/g, '').slice(-9)
+
 export default function SMSPage() {
   const perms = usePagePermissions("/admin/sms")
   const [activeTab, setActiveTab] = useState("history")
@@ -367,6 +376,28 @@ export default function SMSPage() {
   const [selectedRecipients, setSelectedRecipients] = useState<{phone:string; name:string; type:string; id:string}[]>([])
   const [searchLoading, setSearchLoading] = useState(false)
   const [recipientType, setRecipientType] = useState<'pppoe'|'hotspot'|'all'>('pppoe')
+
+  const addCustomNumbers = (text: string) => {
+    const tokens = text.split(/[,;\n]+/).map(token => token.trim()).filter(Boolean)
+    if (!tokens.length) return
+    let added = 0, invalid = 0
+    const seen = new Set(selectedRecipients.map(recipient => last9(recipient.phone)))
+    const next: typeof selectedRecipients = []
+    for (const token of tokens) {
+      const phone = normalizeCustomPhone(token)
+      if (!phone) { invalid++; continue }
+      const key = last9(phone)
+      if (seen.has(key)) continue
+      seen.add(key)
+      next.push({ phone, name: '', type: '', id: '' })
+      added++
+    }
+    if (next.length) setSelectedRecipients(previous => [...previous, ...next])
+    if (invalid) toast.error(`${invalid} number(s) were not valid and were skipped`)
+    if (added) { setCustomerSearch(''); setCustomerResults([]) }
+  }
+
+  const looksLikeNumber = /^\+?\d[\d\s,;-]{7,}$/.test(customerSearch.trim())
 
   // FIX: Campaign bulk state - UPDATED TYPE to include pppoe_active, pppoe_expired, and hotspot_active
   const [bulkGroup, setBulkGroup] = useState<'pppoe'|'pppoe_active'|'pppoe_expired'|'hotspot'|'hotspot_active'|'all'>('pppoe')
@@ -1449,11 +1480,26 @@ export default function SMSPage() {
                   <Search className="absolute left-2.5 top-2 w-3.5 h-3.5 text-muted-foreground" />
                   <Input
                     className="pl-8 h-8 text-sm"
-                    placeholder="Name or phone..."
+                    placeholder="Name, phone, or type any number..."
                     value={customerSearch}
                     onChange={e => setCustomerSearch(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' && looksLikeNumber) { e.preventDefault(); addCustomNumbers(customerSearch) }
+                    }}
                   />
                 </div>
+                {looksLikeNumber && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full h-8 text-xs justify-start"
+                    onClick={() => addCustomNumbers(customerSearch)}
+                  >
+                    <Plus className="w-3.5 h-3.5 mr-1.5" />
+                    Add “{customerSearch.trim()}” as a custom number
+                  </Button>
+                )}
                 {customerResults.length > 0 && (
                   <div className="border rounded-lg max-h-40 overflow-y-auto text-sm divide-y">
                     {customerResults.map(c => (

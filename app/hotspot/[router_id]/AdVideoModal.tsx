@@ -55,7 +55,7 @@ export default function AdVideoModal({
             className="w-full h-full object-contain max-h-[80vh]"
             autoPlay
             playsInline
-            muted={false}
+            muted={!hasReward}
             disablePictureInPicture
             controlsList="nodownload nofullscreen noremoteplayback"
             onLoadedMetadata={onVideoLoaded}
