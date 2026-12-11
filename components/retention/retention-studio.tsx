@@ -84,9 +84,6 @@ export function RetentionStudio({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">{config.title}</h1>
-            <span className="rounded-full border border-dashed border-border bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-              Live tenant data
-            </span>
           </div>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground sm:text-base">{config.subtitle}</p>
         </div>
