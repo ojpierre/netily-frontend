@@ -20,6 +20,7 @@ import { MessageDialog } from "./message-dialog"
 import { Icon } from "./parts"
 import { PlaybooksPanel } from "./playbooks"
 import { SegmentRail, type SegmentStat } from "./segment-rail"
+import { HotspotRetentionDashboard } from "./hotspot-retention-dashboard"
 
 type Tab = "segments" | "pipeline" | "campaigns" | "playbooks"
 
@@ -32,6 +33,7 @@ export function RetentionStudio({
 }) {
   const store = useRetentionStore(build, fallbackConfig)
   const { config, members, loading, loadError } = store
+  const [audience, setAudience] = useState<"pppoe" | "hotspot">("pppoe")
   const [tab, setTab] = useState<Tab>("segments")
   const [period, setPeriod] = useState<PeriodDays>(30)
   const [segmentId, setSegmentId] = useState(config.segments[0].id)
@@ -88,7 +90,7 @@ export function RetentionStudio({
           </div>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground sm:text-base">{config.subtitle}</p>
         </div>
-        <div className="flex items-center gap-2.5">
+        {audience === "pppoe" && <div className="flex items-center gap-2.5">
           <div role="radiogroup" aria-label="Period" className="inline-flex rounded-lg bg-muted p-1">
             {([30, 90] as const).map((d) => (
               <button
@@ -109,8 +111,19 @@ export function RetentionStudio({
           <Button onClick={() => setWizard(segment.id)} disabled={loading} className="ml-auto lg:ml-0">
             <Plus className="size-4" /> New campaign
           </Button>
-        </div>
+        </div>}
       </header>
+
+      <div role="tablist" aria-label="Retention audience" className="inline-flex rounded-lg bg-muted p-1">
+        {([['pppoe', 'PPPoE'], ['hotspot', 'Hotspot']] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={audience === id} onClick={() => setAudience(id)}
+            className={cn("rounded-md px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", audience === id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {audience === "hotspot" ? <HotspotRetentionDashboard /> : <>
 
       <KpiStrip loading={loading} config={config} members={members} stats={store.dataset?.periodStats[period]} period={period} chaseCount={activeChase.length} />
       {loadError && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">Retention data could not be loaded: {loadError}</div>}
@@ -217,7 +230,10 @@ export function RetentionStudio({
       </motion.div>
       </AnimatePresence>
 
+      </>}
+
       {/* Overlays */}
+      {audience === "pppoe" && <>
       <DetailSheet
         member={detail}
         config={config}
@@ -258,6 +274,7 @@ export function RetentionStudio({
           onLaunch={async (d) => { const c = await store.createCampaign(d); setTab("campaigns"); return c }}
         />
       )}
+      </>}
     </div>
   )
 }
