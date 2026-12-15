@@ -30,10 +30,17 @@ function TrackInner() {
   }, [ref, token, load])
 
   useEffect(() => {
-    if (!order || order.payment_status !== "pending" || order.status !== "pending_payment") return
-    const t = setInterval(load, 5000)
+    if (!order) return
+
+    // Payment status can change quickly; fulfilment updates happen less often,
+    // but customers should see them without having to reload the tracking page.
+    if (["delivered", "cancelled", "expired"].includes(order.status)) return
+    const interval = order.payment_status === "pending" && order.status === "pending_payment"
+      ? 5000
+      : 30000
+    const t = setInterval(load, interval)
     return () => clearInterval(t)
-  }, [order, load])
+  }, [order?.payment_status, order?.status, load])
 
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-6 pb-20 pt-32">

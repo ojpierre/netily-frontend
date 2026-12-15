@@ -10,11 +10,17 @@ import { normalizeProduct, type Product } from "./products"
 import type { PublicShopSettings, ShopBanner, ShopCategory } from "./shop-api"
 import { featuredCatalog, featuredCategories } from "./featured-catalog"
 
-export const REVALIDATE = 600
+// Keep this comfortably inside the storefront's few-minute freshness target.
+// The Django endpoint already caches reads for 60 seconds.
+export const REVALIDATE = 60
 
 const API = (() => {
-  const fromEnv = process.env.SHOP_API_URL || process.env.NEXT_PUBLIC_API_URL || ""
-  return (/^https?:\/\//.test(fromEnv) ? fromEnv : "https://api.netily.co.ke/api/v1").replace(/\/+$/, "")
+  const shopApiUrl = process.env.SHOP_API_URL?.trim()
+  const internalApiUrl = process.env.API_INTERNAL_URL?.trim()
+  const publicApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim()
+  const configured = shopApiUrl || (internalApiUrl ? `${internalApiUrl.replace(/\/+$/, "")}/api/v1` : publicApiUrl)
+  const base = configured && /^https?:\/\//.test(configured) ? configured : "https://api.netily.co.ke/api/v1"
+  return base.replace(/\/+$/, "")
 })()
 
 class NotFound extends Error {}
@@ -23,7 +29,9 @@ async function get<T>(path: string): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     headers: { Accept: "application/json" },
     next: { revalidate: REVALIDATE, tags: ["shop"] },
-    signal: AbortSignal.timeout(8000),
+    // Public shop reads can traverse the API proxy and database; eight seconds
+    // caused healthy requests to fall back to the bundled starter catalogue.
+    signal: AbortSignal.timeout(20_000),
   })
   if (res.status === 404) throw new NotFound(path)
   if (!res.ok) throw new Error(`Shop API ${res.status} for ${path}`)
