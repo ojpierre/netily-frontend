@@ -188,7 +188,9 @@ function PaymentMethodsContent() {
   const activeMethod = methods.find((m) => m.is_active && (!isUganda || m.method_type === "IOTEC_MOMO"))
   const activeDaraja = darajaMethods.find((m) => m.is_active)
   const darajaSummary = activeDaraja?.mpesa_configuration_details
-    ? `${activeDaraja.mpesa_configuration_details.shortcode_type === "TILL" ? "Till" : "Paybill"}: ${activeDaraja.mpesa_configuration_details.business_shortcode}`
+    ? activeDaraja.mpesa_configuration_details.shortcode_type === "TILL"
+      ? `Till: ${activeDaraja.mpesa_configuration_details.business_shortcode} · Store/HO: ${activeDaraja.mpesa_configuration_details.store_shortcode || "not set"}`
+      : `Paybill: ${activeDaraja.mpesa_configuration_details.business_shortcode}`
     : darajaMethods.length > 0
     ? `${darajaMethods.length} configuration${darajaMethods.length > 1 ? "s" : ""} saved`
     : undefined

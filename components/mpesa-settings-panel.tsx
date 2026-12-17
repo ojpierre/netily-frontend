@@ -33,6 +33,7 @@ import {
 interface MpesaFormState {
   shortcode_type: "PAYBILL" | "TILL"
   business_shortcode: string
+  store_shortcode: string
   consumer_key: string
   consumer_secret: string
   passkey: string
@@ -43,6 +44,7 @@ interface MpesaFormState {
 const initialForm: MpesaFormState = {
   shortcode_type: "PAYBILL",
   business_shortcode: "",
+  store_shortcode: "",
   consumer_key: "",
   consumer_secret: "",
   passkey: "",
@@ -128,6 +130,7 @@ export function MpesaSettingsPanel() {
     setForm({
       shortcode_type: config.shortcode_type,
       business_shortcode: config.business_shortcode,
+      store_shortcode: config.store_shortcode || "",
       consumer_key: config.consumer_key || "",
       consumer_secret: "",
       passkey: "",
@@ -140,6 +143,10 @@ export function MpesaSettingsPanel() {
   const validateForm = (): boolean => {
     if (!form.business_shortcode || !/^\d{5,7}$/.test(form.business_shortcode)) {
       toast.error("Business shortcode must be numeric and 5-7 digits")
+      return false
+    }
+    if (form.shortcode_type === "TILL" && !/^\d{5,7}$/.test(form.store_shortcode)) {
+      toast.error("Store/Head Office shortcode must be numeric and 5-7 digits")
       return false
     }
     if (!form.consumer_key) {
@@ -164,6 +171,7 @@ export function MpesaSettingsPanel() {
       const payload: Partial<MpesaConfiguration> = {
         shortcode_type: form.shortcode_type,
         business_shortcode: form.business_shortcode,
+        store_shortcode: form.shortcode_type === "TILL" ? form.store_shortcode : "",
         consumer_key: form.consumer_key,
         is_sandbox: form.is_sandbox,
         is_active: form.is_active,
@@ -403,6 +411,9 @@ export function MpesaSettingsPanel() {
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="outline">{config.shortcode_type}</Badge>
                         <Badge variant="secondary">{config.business_shortcode}</Badge>
+                        {config.shortcode_type === "TILL" && config.store_shortcode && (
+                          <Badge variant="outline">Store/HO: {config.store_shortcode}</Badge>
+                        )}
                         <Badge className={
                           config.is_sandbox
                             ? "bg-warning/15 text-warning"
@@ -634,7 +645,7 @@ export function MpesaSettingsPanel() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="business_shortcode">Business Shortcode</Label>
+              <Label htmlFor="business_shortcode">{form.shortcode_type === "TILL" ? "Till Number" : "Paybill Number"}</Label>
               <Input
                 id="business_shortcode"
                 value={form.business_shortcode}
@@ -642,6 +653,21 @@ export function MpesaSettingsPanel() {
                 placeholder="123456"
               />
             </div>
+
+            {form.shortcode_type === "TILL" && (
+              <div className="space-y-2">
+                <Label htmlFor="store_shortcode">Store / Head Office Shortcode</Label>
+                <Input
+                  id="store_shortcode"
+                  value={form.store_shortcode}
+                  onChange={(e) => setForm(prev => ({ ...prev, store_shortcode: e.target.value.trim() }))}
+                  placeholder="e.g. 6046406"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Used for Buy Goods STK Push. The Till Number is sent separately.
+                </p>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="consumer_key">Consumer Key</Label>

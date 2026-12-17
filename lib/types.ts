@@ -1756,6 +1756,7 @@ export interface MpesaTransaction {
 export interface MpesaConfiguration {
   id: number
   business_shortcode: string
+  store_shortcode?: string | null
   shortcode_type: 'PAYBILL' | 'TILL'
   consumer_key?: string
   consumer_secret?: string
@@ -2107,6 +2108,7 @@ export interface PaymentMethod {
   mpesa_configuration_details?: {
     id: number
     business_shortcode: string
+    store_shortcode?: string | null
     shortcode_type: 'PAYBILL' | 'TILL'
     is_sandbox: boolean
     is_active: boolean

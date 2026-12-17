@@ -3173,7 +3173,7 @@ async activateService(
     return this.request<PaginatedResponse<MpesaConfiguration>>(`/billing/mpesa-config/${queryString}`)
   }
 
-  async getActiveMpesaSummary(): Promise<{ id?: number; business_shortcode: string | null; shortcode_type?: string; is_active: boolean }> {
+  async getActiveMpesaSummary(): Promise<{ id?: number; business_shortcode: string | null; store_shortcode?: string | null; shortcode_type?: string; is_active: boolean }> {
     return this.request('/billing/mpesa-config/active-summary/')
   }
 
