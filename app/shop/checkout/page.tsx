@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { motion } from "framer-motion"
-import { ChevronLeft, Lock, CheckCircle2, ShoppingBag, Smartphone, Loader2 } from "lucide-react"
+import { ChevronLeft, Lock, CheckCircle2, ShoppingBag, Smartphone, Loader2, CreditCard } from "lucide-react"
 import { Input } from "@/shop-ui/components/ui/input"
 import { Label } from "@/shop-ui/components/ui/label"
 import { useCart } from "@/shop-ui/lib/cart-context"
@@ -14,6 +14,7 @@ import { formatShopMoney } from "@/shop-ui/lib/currency"
 
 type Step = "shipping" | "payment" | "success"
 type PayState = "idle" | "waiting" | "failed" | "delayed"
+type PaymentMethod = "mpesa" | "card"
 
 const PENDING_KEY = "netily_shop_pending_order"
 
@@ -41,6 +42,7 @@ export default function CheckoutPage() {
   const [order, setOrder] = useState<{ reference: string; token: string; amountKes: number } | null>(null)
   const [payState, setPayState] = useState<PayState>("idle")
   const [payMessage, setPayMessage] = useState("")
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("mpesa")
   const [shopSettings, setShopSettings] = useState<PublicShopSettings | null>(null)
 
   const [form, setForm] = useState<ShippingForm>({
@@ -77,6 +79,7 @@ export default function CheckoutPage() {
       if (saved?.reference && saved?.token) {
         setOrder(saved)
         setOrderRef(saved.reference)
+        if (saved.paymentMethod === "card") setPaymentMethod("card")
         setStep("payment")
         setPayState("waiting")
         setPayMessage("Checking your payment...")
@@ -143,6 +146,8 @@ export default function CheckoutPage() {
     }
     setIsProcessing(true)
     setPayMessage("")
+    setOrder(null)
+    setPayState("idle")
     try {
       const res = await shopApi.checkout({
         first_name: form.firstName.trim(),
@@ -156,8 +161,8 @@ export default function CheckoutPage() {
         state: form.state,
         zip_code: form.zip,
         country: form.country,
-        payment_method: "mpesa",
-        mpesa_phone: form.phone.trim(),
+        payment_method: paymentMethod,
+        ...(paymentMethod === "mpesa" ? { mpesa_phone: form.phone.trim() } : {}),
         items: items.map((i) => ({
           product_id: i.id,
           quantity: i.quantity,
@@ -165,10 +170,15 @@ export default function CheckoutPage() {
           selected_color: i.selectedColor || "",
         })),
       })
-      const saved = { reference: res.reference, token: res.tracking_token, amountKes: res.amount_kes }
+      const saved = { reference: res.reference, token: res.tracking_token, amountKes: res.amount_kes, paymentMethod }
       setOrder(saved)
       setOrderRef(res.reference)
       try { sessionStorage.setItem(PENDING_KEY, JSON.stringify(saved)) } catch {}
+      if (paymentMethod === "card") {
+        if (!res.payment.authorization_url) throw new Error("Paystack did not return a checkout link. Please try again or choose M-Pesa.")
+        window.location.assign(res.payment.authorization_url)
+        return
+      }
       setPayMessage(res.payment.message)
       setPayState(res.payment.initiated ? "waiting" : "failed")
     } catch (e) {
@@ -510,27 +520,30 @@ export default function CheckoutPage() {
                     )}
                   </div>
 
-                  <div className="mb-6 rounded-2xl border border-foreground bg-muted/40 p-4">
-                    <span className="flex items-center gap-3 font-serif text-base">
-                      <Smartphone className="h-4 w-4 text-muted-foreground" />
-                      Pay by M-Pesa STK Push
-                    </span>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      You are charged in KES{order ? ` (KES ${order.amountKes.toLocaleString()})` : ""}. Approve the prompt on your phone.
-                    </p>
-                  </div>
+                  {!order && <div className="mb-6 grid gap-3 sm:grid-cols-2">
+                    <button type="button" onClick={() => setPaymentMethod("mpesa")} className={`rounded-2xl border p-4 text-left transition ${paymentMethod === "mpesa" ? "border-foreground bg-muted/40" : "border-border bg-card hover:bg-muted/30"}`}>
+                      <span className="flex items-center gap-3 font-serif text-base"><Smartphone className="h-4 w-4" />M-Pesa</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">Approve an STK prompt on your phone.</span>
+                    </button>
+                    <button type="button" onClick={() => setPaymentMethod("card")} className={`rounded-2xl border p-4 text-left transition ${paymentMethod === "card" ? "border-foreground bg-muted/40" : "border-border bg-card hover:bg-muted/30"}`}>
+                      <span className="flex items-center gap-3 font-serif text-base"><CreditCard className="h-4 w-4" />Card</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">Continue to secure Paystack checkout.</span>
+                    </button>
+                  </div>}
 
-                  <div className="mb-6 rounded-2xl border border-border bg-card p-4">
-                    <p className="mb-2 text-sm font-medium">M-Pesa phone number</p>
-                    <Input
-                      id="mpesaPhone"
-                      type="tel"
-                      placeholder="0712345678"
-                      value={form.phone}
-                      onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
-                      className="rounded-xl border-border"
-                    />
-                  </div>
+                  {paymentMethod === "mpesa" && <>
+                    <div className="mb-6 rounded-2xl border border-foreground bg-muted/40 p-4">
+                      <span className="flex items-center gap-3 font-serif text-base"><Smartphone className="h-4 w-4 text-muted-foreground" />Pay by M-Pesa STK Push</span>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">You are charged in KES{order ? ` (KES ${order.amountKes.toLocaleString()})` : ""}. Approve the prompt on your phone.</p>
+                    </div>
+                    {!order && <div className="mb-6 rounded-2xl border border-border bg-card p-4">
+                      <p className="mb-2 text-sm font-medium">M-Pesa phone number</p>
+                      <Input id="mpesaPhone" type="tel" placeholder="0712345678" value={form.phone} onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))} className="rounded-xl border-border" />
+                    </div>}
+                  </>}
+                  {paymentMethod === "card" && <div className="mb-6 rounded-2xl border border-border bg-muted/30 p-4 text-sm leading-relaxed">
+                    You&apos;ll be redirected to Paystack to enter your card details securely. Netily never receives or stores your card number.
+                  </div>}
 
                   {payState === "waiting" && (
                     <div className="mb-6 flex items-center gap-3 rounded-xl border border-border bg-muted/30 p-3 text-xs">
@@ -552,15 +565,15 @@ export default function CheckoutPage() {
                   )}
 
                   <button
-                    onClick={order ? handleRetryPayment : handleCompletePayment}
+                    onClick={order && paymentMethod === "mpesa" && payState !== "failed" ? handleRetryPayment : handleCompletePayment}
                     disabled={isProcessing || payState === "delayed" || shopSettings?.allow_checkout === false}
                     className="w-full py-5 text-xs tracking-[0.2em] uppercase bg-foreground text-background hover:bg-foreground/90 disabled:opacity-50"
                   >
                     {isProcessing
                       ? "Processing..."
                       : order
-                        ? "Resend M-Pesa prompt"
-                        : `Pay with M-Pesa - ${formatShopMoney(orderTotal)}`}
+                        ? paymentMethod === "card" ? "Opening Paystack..." : "Resend M-Pesa prompt"
+                        : `${paymentMethod === "card" ? "Continue to Paystack" : "Pay with M-Pesa"} - ${formatShopMoney(orderTotal)}`}
                   </button>
 
                   {!order && (

@@ -93,7 +93,7 @@ export interface CheckoutPayload {
   first_name: string; last_name: string; company?: string; email: string; phone: string
   address: string; apartment?: string; city: string; state?: string; zip_code?: string
   country?: string; notes?: string
-  payment_method: "mpesa"
+  payment_method: "mpesa" | "card"
   mpesa_phone?: string
   items: { product_id: string; quantity: number; selected_storage?: string; selected_color?: string }[]
 }
@@ -106,7 +106,7 @@ export interface CheckoutResponse {
   total: number
   currency: string
   amount_kes: number
-  payment: { initiated: boolean; message: string }
+  payment: { initiated: boolean; message: string; authorization_url?: string }
 }
 
 export interface OrderStatus {
