@@ -76,13 +76,18 @@ export default function CheckoutPage() {
       const raw = sessionStorage.getItem(PENDING_KEY)
       if (!raw) return
       const saved = JSON.parse(raw)
-      if (saved?.reference && saved?.token) {
+      // A pending order can reopen the payment step only when its delivery form
+      // was saved too. Older session entries have no form, so ask for details again.
+      if (saved?.reference && saved?.token && saved?.form) {
+        setForm((current) => ({ ...current, ...saved.form }))
         setOrder(saved)
         setOrderRef(saved.reference)
         if (saved.paymentMethod === "card") setPaymentMethod("card")
         setStep("payment")
         setPayState("waiting")
         setPayMessage("Checking your payment...")
+      } else {
+        sessionStorage.removeItem(PENDING_KEY)
       }
     } catch {}
   }, [])
@@ -148,6 +153,7 @@ export default function CheckoutPage() {
     setPayMessage("")
     setOrder(null)
     setPayState("idle")
+    try { sessionStorage.removeItem(PENDING_KEY) } catch {}
     try {
       const res = await shopApi.checkout({
         first_name: form.firstName.trim(),
@@ -170,7 +176,7 @@ export default function CheckoutPage() {
           selected_color: i.selectedColor || "",
         })),
       })
-      const saved = { reference: res.reference, token: res.tracking_token, amountKes: res.amount_kes, paymentMethod }
+      const saved = { reference: res.reference, token: res.tracking_token, amountKes: res.amount_kes, paymentMethod, form }
       setOrder(saved)
       setOrderRef(res.reference)
       try { sessionStorage.setItem(PENDING_KEY, JSON.stringify(saved)) } catch {}
@@ -568,14 +574,18 @@ export default function CheckoutPage() {
                   )}
 
                   <button
-                    onClick={order && paymentMethod === "mpesa" && payState !== "failed" ? handleRetryPayment : handleCompletePayment}
-                    disabled={isProcessing || payState === "delayed" || shopSettings?.allow_checkout === false}
+                    onClick={order && payState !== "failed"
+                      ? paymentMethod === "mpesa" ? handleRetryPayment : undefined
+                      : handleCompletePayment}
+                    disabled={isProcessing || payState === "delayed" || (order !== null && paymentMethod === "card" && payState !== "failed") || shopSettings?.allow_checkout === false}
                     className="w-full py-5 text-xs tracking-[0.2em] uppercase bg-foreground text-background hover:bg-foreground/90 disabled:opacity-50"
                   >
                     {isProcessing
                       ? "Processing..."
                       : order
-                        ? paymentMethod === "card" ? "Opening Paystack..." : "Resend M-Pesa prompt"
+                        ? payState === "failed"
+                          ? `Try card payment again - ${formatShopMoney(orderTotal)}`
+                          : paymentMethod === "card" ? "Waiting for Paystack confirmation..." : "Resend M-Pesa prompt"
                         : `${paymentMethod === "card" ? "Continue to Paystack" : "Pay with M-Pesa"} - ${formatShopMoney(orderTotal)}`}
                   </button>
 
