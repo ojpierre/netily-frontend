@@ -15,6 +15,7 @@ import SpotlightPlans from "./SpotlightPlans"
 import BoardingPassPlans from "./BoardingPassPlans"
 import ChatPlans from "./ChatPlans"
 import VendingPlans from "./VendingPlans"
+import AdBanner from "./AdBanner"
 import { bubblesSans } from "./bubbles-fonts"
 import BubblePlans, { BUBBLE_GRID_CLASS } from "./BubblePlans"
 import { PORTAL_PREVIEW_MESSAGE, PORTAL_PREVIEW_READY } from "./preview-protocol"
@@ -170,6 +171,14 @@ export interface HotspotAd {
   target_url: string
   reward_enabled: boolean
   reward_minutes: number
+}
+
+export interface BannerSlide {
+  id: string
+  name: string
+  media_url: string
+  media_type: 'IMAGE' | 'VIDEO'
+  target_url: string
 }
 
 interface AdGrantResponse {
@@ -538,6 +547,18 @@ async function fetchServableAd(routerId: string, tenant: string, mac: string): P
   }
 }
 
+async function fetchBannerSlides(routerId: string, tenant: string): Promise<BannerSlide[]> {
+  try {
+    const res = await fetchWithRetry(
+      `${getApiBase()}/hotspot/ads/banners/?router_id=${encodeURIComponent(routerId)}&tenant=${encodeURIComponent(tenant)}`,
+      { cache: 'no-store' }, { timeoutMs: 4000, retries: 1, retryDelayMs: 300 }
+    )
+    if (!res.ok) return []
+    const data = await res.json()
+    return Array.isArray(data.slides) ? data.slides : []
+  } catch { return [] }
+}
+
 async function grantAdAccess(data: {
   ad_id: number
   mac_address: string
@@ -865,6 +886,14 @@ export default function HotspotClientView({
 
   // Ad state
   const [availableAd, setAvailableAd] = useState<HotspotAd | null>(null)
+  const [bannerSlides, setBannerSlides] = useState<BannerSlide[]>([])
+  useEffect(() => {
+    const tenant = initialTenant || getTenant()
+    if (!tenant) return
+    let cancelled = false
+    fetchBannerSlides(routerId, tenant).then((slides) => { if (!cancelled) setBannerSlides(slides) })
+    return () => { cancelled = true }
+  }, [routerId, initialTenant])
   const [showAdModal, setShowAdModal] = useState(false)
   const [adVideoCountdown, setAdVideoCountdown] = useState(0)
   const [adCompleted, setAdCompleted] = useState(false)
@@ -1902,14 +1931,25 @@ export default function HotspotClientView({
   const paidPlans = targetDevice === 'tv'
     ? nonTrialPlans.filter(p => p.is_tv_plan)
     : nonTrialPlans.filter(p => !p.is_tv_plan)
+  const hasBanner = bannerSlides.length > 0
 
   return (
     <div className={isBubbles ? `${theme.pageBg} ${bubblesSans.className}` : `${theme.pageBg} flex items-center justify-center p-4`} style={isBubbles ? undefined : { fontFamily: portalFontFamily }}>
       {isAurora && <AuroraBackdrop />}
       {isFestive && <SnowBackdrop scenery={isAdvent ? "pine" : "night"} />}
       <div className={isBubbles ? "mx-auto w-full max-w-[420px] px-[18px] pb-10" : isOpenLayout ? `relative z-10 w-full max-w-md ${isPass ? "py-2" : ""}` : `${theme.cardClass} ${hasBackdrop ? "relative z-10" : ""} max-w-md w-full overflow-hidden`}>
+        {hasBanner && <AdBanner slides={bannerSlides} className={isOpenLayout ? "mb-3 rounded-2xl" : ""} />}
         {/* ── Header — adapts to headerStyle (Bubbles shows the name in its footer instead) ── */}
-        {!ownHeader && (
+        {!ownHeader && hasBanner && (
+          <div className={`${theme.headerBg} flex items-center gap-3 px-4 py-2.5`} style={brandingHeaderStyle}>
+            {logoUrl && !logoError ? <img src={logoUrl} alt={displayName} className="h-8 max-w-[96px] shrink-0 object-contain" style={{ filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.2))", mixBlendMode: "luminosity" as const }} onError={() => setLogoError(true)} /> : theme.showWifiIcon || logoError ? <Wifi className={`h-6 w-6 shrink-0 ${theme.headerText}`} /> : null}
+            <div className="min-w-0 flex-1">
+              <h1 className={`truncate text-base font-bold ${theme.headerText}`}>{displayName}</h1>
+              {supportPhone && <p className={`flex items-center gap-1 text-[11px] ${theme.headerSub}`}><Phone className="h-3 w-3" />{supportPhone}</p>}
+            </div>
+          </div>
+        )}
+        {!ownHeader && !hasBanner && (
         <div
           className={`${theme.headerBg} ${
             theme.headerStyle === "large-hero" ? "p-8" :

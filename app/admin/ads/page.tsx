@@ -83,6 +83,7 @@ interface HotspotAd {
   name: string
   media_url: string
   media_type: MediaType
+  slides: { id: number; url: string; file_size_mb: number }[]
   file_size_mb: number
   target_url: string
   reward_enabled: boolean
@@ -94,6 +95,17 @@ interface HotspotAd {
   /** Completion rate: completions / impressions, in percent. */
   ctr: number
   created_at: string
+}
+
+function SlideThumb({ src, file, onRemove }: { src?: string; file?: File; onRemove: () => void }) {
+  const objectUrl = useObjectUrl(file ?? null)
+  return (
+    <div className="relative aspect-video overflow-hidden rounded-lg border border-border bg-muted">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src || objectUrl || ""} alt="" className="h-full w-full object-cover" />
+      <button type="button" onClick={onRemove} aria-label="Remove image" className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/60 text-white"><X className="h-3.5 w-3.5" /></button>
+    </div>
+  )
 }
 
 interface StorageInfo {
@@ -793,6 +805,9 @@ function AdDrawer({
 }) {
   const [form, setForm] = useState<AdForm>(EMPTY_FORM)
   const [file, setFile] = useState<File | null>(null)
+  const [slideFiles, setSlideFiles] = useState<File[]>([])
+  const [removedSlides, setRemovedSlides] = useState<number[]>([])
+  const slideInput = useRef<HTMLInputElement>(null)
   const [useLink, setUseLink] = useState(false)
   const [errors, setErrors] = useState<FormErrors>({})
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -816,6 +831,8 @@ function AdDrawer({
       priority: ad.priority,
     } : EMPTY_FORM)
     setFile(null)
+    setSlideFiles([])
+    setRemovedSlides([])
     setUseLink(false)
     setErrors({})
     setSaveError(null)
@@ -878,9 +895,11 @@ function AdDrawer({
       fd.append("priority", String(form.priority))
       if (file) fd.append("media_file", file)
       else if (form.media_url.trim()) fd.append("media_url", form.media_url.trim())
+      if (!form.reward_enabled) slideFiles.forEach((f) => fd.append("slides", f))
+      removedSlides.forEach((id) => fd.append("remove_slides", String(id)))
 
       if (ad) {
-        const mediaChanged = !!file || form.media_url.trim() !== (ad.media_url || "")
+        const mediaChanged = !!file || form.media_url.trim() !== (ad.media_url || "") || slideFiles.length > 0 || removedSlides.length > 0
         const updated = await apiRequest<HotspotAd>(`/hotspot/admin/ads/${ad.id}/`, {
           method: "PATCH",
           body: mediaChanged ? fd : JSON.stringify({
@@ -1059,6 +1078,22 @@ function AdDrawer({
                 onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = "" }}
               />
             </div>
+            {!form.reward_enabled && (
+              <div className="space-y-2">
+                <Label>Banner slideshow</Label>
+                <p className="text-xs text-muted-foreground">No reward: this shows as a banner at the top of the portal for as long as it is live. Add more images to make it a slideshow (max 10 images in total).</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {(ad?.slides ?? []).filter((s) => !removedSlides.includes(s.id)).map((s) => <SlideThumb key={s.id} src={s.url} onRemove={() => setRemovedSlides((r) => [...r, s.id])} />)}
+                  {slideFiles.map((f, idx) => <SlideThumb key={`${f.name}-${idx}`} file={f} onRemove={() => setSlideFiles((arr) => arr.filter((_, k) => k !== idx))} />)}
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={() => slideInput.current?.click()}><Plus className="mr-1.5 h-4 w-4" />Add images</Button>
+                <input ref={slideInput} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" onChange={(e) => {
+                  const picked = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/"))
+                  setSlideFiles((arr) => [...arr, ...picked])
+                  e.target.value = ""
+                }} />
+              </div>
+            )}
           </SheetSection>
 
           {/* 2. Reward */}
