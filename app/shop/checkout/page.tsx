@@ -175,6 +175,9 @@ export default function CheckoutPage() {
       setOrderRef(res.reference)
       try { sessionStorage.setItem(PENDING_KEY, JSON.stringify(saved)) } catch {}
       if (paymentMethod === "card") {
+        if (!res.payment.initiated) {
+          throw new Error(res.payment.message || "Card payment could not be started. Please try again or choose M-Pesa.")
+        }
         if (!res.payment.authorization_url) throw new Error("Paystack did not return a checkout link. Please try again or choose M-Pesa.")
         window.location.assign(res.payment.authorization_url)
         return
