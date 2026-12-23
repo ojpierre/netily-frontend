@@ -15,6 +15,7 @@ import Link from "next/link"
 import {
   AlertTriangle, ArrowLeft, Building2, CalendarClock, ChevronDown, CreditCard, ExternalLink, Gift, Globe, Loader2,
   LogIn, MapPin, MoreHorizontal, Network, Pause, Play, RefreshCw, ScrollText, Settings2, Trash2, Users, Wallet,
+  Sparkles,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -27,6 +28,7 @@ import { Bone, cx, EmptyState, fdate, focusRing, num, Pill, statusTone, titleCas
 import { TenantOverviewTab } from "./components/tenant-overview-tab"
 import { TenantBillingTab } from "./components/tenant-billing-tab"
 import { TenantSettingsTab } from "./components/tenant-settings-tab"
+import { TenantAssistantTab } from "./components/tenant-assistant-tab"
 import { AuditTab, NetworkTab, type NetworkView } from "./components/tenant-data-tabs"
 import { StaffTab } from "./components/tenant-staff-tab"
 import { DeleteTenantDialog } from "./components/delete-tenant-dialog"
@@ -37,6 +39,7 @@ const TABS = [
   { id: "network", label: "Network", icon: Network },
   { id: "staff", label: "Staff", icon: Users },
   { id: "audit", label: "Audit log", icon: ScrollText },
+  { id: "assistant", label: "Assistant", icon: Sparkles },
   { id: "settings", label: "Settings", icon: Settings2 },
 ] as const
 type TabId = (typeof TABS)[number]["id"]
@@ -352,6 +355,10 @@ export default function TenantDetailPage() {
         </TabsContent>
         <TabsContent value="staff" className="mt-5"><StaffTab tenantId={id} /></TabsContent>
         <TabsContent value="audit" className="mt-5"><AuditTab tenantId={id} /></TabsContent>
+        <TabsContent value="assistant" className="mt-5">
+          <TenantAssistantTab tenantId={tenant.id} />
+        </TabsContent>
+
         <TabsContent value="settings" className="mt-5">
           <TenantSettingsTab
             tenant={tenant}

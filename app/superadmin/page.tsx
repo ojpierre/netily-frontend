@@ -1,604 +1,591 @@
 "use client"
 
-import React, { useEffect, useState, useCallback } from "react"
+// Superadmin home. Read top to bottom it answers, in order:
+//   1. How is the business doing?        (four headline numbers)
+//   2. What needs me today?              (overdue and due-soon tenants, money at stake)
+//   3. Is revenue growing?               (6-month platform revenue chart)
+//   4. Where does every tenant stand?    (filterable subscription health)
+//   5. What just happened?               (payments, leads, activity)
+import React, { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import {
-  Building2,
-  Users,
-  CreditCard,
-  TrendingUp,
+  Activity,
+  AlertTriangle,
   ArrowUpRight,
-  Loader2,
-  UserPlus,
-  CheckCircle2,
-  Clock,
-  Ban,
-  Mail,
   BarChart3,
-  XCircle,
+  Building2,
+  CheckCircle2,
+  CreditCard,
+  Gauge,
+  Mail,
+  RefreshCw,
+  TrendingUp,
+  UserPlus,
+  Users,
 } from "lucide-react"
 import { PlatformWrappedBanner } from "@/components/wrapped/platform-wrapped-banner"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import {
   superadminApi,
-  type DashboardKPI,
   type ActivityItem,
-  type Tenant,
-  type PaymentSummary,
-  type SubscriptionPayment,
-  type RevenueTrendItem,
+  type DashboardKPI,
   type LeadItem,
   type LeadStats,
+  type PaymentSummary,
+  type RevenueTrendItem,
+  type SubscriptionPayment,
   type TenantSubscriptionHealth,
 } from "@/lib/superadmin-api"
+import {
+  Bone,
+  Delta,
+  EmptyState,
+  Panel,
+  Pill,
+  Segmented,
+  StatTile,
+  cx,
+  eyebrow,
+  fdate,
+  fdatetime,
+  focusRing,
+  money,
+  num,
+  statusTone,
+  titleCase,
+} from "./components/kit"
+import { ChartLegend, RevenueChart } from "./components/revenue-chart"
 
-type HealthFilter = "all" | "active" | "trial" | "expired" | "inactive" | "suspended"
+type HealthFilter = "all" | "active" | "trial" | "overdue" | "inactive"
+
+const OVERDUE = ["expired", "past_due", "trial_expired"]
+const INACTIVE = ["inactive", "cancelled", "suspended"]
+const HEALTH_PREVIEW = 8
+
+const healthLabel: Record<string, string> = {
+  active: "Active",
+  trial: "Trial",
+  past_due: "Past due",
+  expired: "Expired",
+  trial_expired: "Trial expired",
+  suspended: "Suspended",
+  cancelled: "Inactive",
+  inactive: "Inactive",
+}
+
+function billingText(t: TenantSubscriptionHealth) {
+  const d = t.days_left
+  if (d === null || d === undefined) return "No billing date"
+  if (d < 0) return `${Math.abs(d)}d overdue`
+  if (d === 0) return "Due today"
+  return `${d}d left`
+}
+
+/** Overdue first (longest first), then soonest due, then the rest. */
+function urgency(t: TenantSubscriptionHealth) {
+  if (OVERDUE.includes(t.status)) return -10000 + (t.days_left ?? 0)
+  if (t.days_left === null || t.days_left === undefined) return 100000
+  return t.days_left
+}
+
+const monthLabel = (key: string) => {
+  const [y, m] = key.split("-").map(Number)
+  return new Date(y, (m || 1) - 1, 1).toLocaleDateString("en-KE", { month: "short" })
+}
 
 export default function SuperAdminDashboardPage() {
   const [kpi, setKpi] = useState<DashboardKPI | null>(null)
   const [activity, setActivity] = useState<ActivityItem[]>([])
-  const [tenants, setTenants] = useState<Tenant[]>([])
-  const [paymentSummary, setPaymentSummary] = useState<PaymentSummary | null>(null)
-  const [recentPayments, setRecentPayments] = useState<SubscriptionPayment[]>([])
-  const [revenueTrend, setRevenueTrend] = useState<RevenueTrendItem[]>([])
+  const [summary, setSummary] = useState<PaymentSummary | null>(null)
+  const [payments, setPayments] = useState<SubscriptionPayment[]>([])
+  const [trend, setTrend] = useState<RevenueTrendItem[]>([])
   const [leads, setLeads] = useState<LeadItem[]>([])
   const [leadStats, setLeadStats] = useState<LeadStats | null>(null)
-  const [healthFilter, setHealthFilter] = useState<HealthFilter>("all")
+  const [filter, setFilter] = useState<HealthFilter>("all")
+  const [showAllHealth, setShowAllHealth] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [dashboardError, setDashboardError] = useState("")
+  const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState("")
+  const [loadedAt, setLoadedAt] = useState<Date | null>(null)
 
-  const fetchData = useCallback(async () => {
-    setLoading(true)
-    setDashboardError("")
-    try {
-      const [dashData, actData, tenantData, paySummary, payData, trendData, leadsData, leadStatsData] = await Promise.allSettled([
-        superadminApi.getDashboard(),
-        superadminApi.getActivity(10),
-        superadminApi.getTenants({ ordering: "-created_at", limit: "5" }),
-        superadminApi.getPaymentSummary(),
-        superadminApi.getPayments({ page_size: "5", ordering: "-created_at", source: "platform" }),
-        superadminApi.getRevenueTrend(6),
-        superadminApi.getLeads({ page_size: "5" }),
-        superadminApi.getLeadStats(),
-      ])
-
-      if (dashData.status === "fulfilled") {
-        setKpi(dashData.value)
-      } else {
-        console.error("Dashboard KPI fetch error:", dashData.reason)
-        setKpi(null)
-        setDashboardError("Platform KPI totals could not be loaded. Other dashboard sections are still available.")
-      }
-
-      if (actData.status === "fulfilled") setActivity(actData.value)
-      else setActivity([])
-
-      if (tenantData.status === "fulfilled") setTenants(tenantData.value.slice(0, 5))
-      else setTenants([])
-
-      setPaymentSummary(paySummary.status === "fulfilled" ? paySummary.value : null)
-      setRecentPayments(payData.status === "fulfilled" ? ((payData.value as any).results || []) : [])
-      setRevenueTrend(trendData.status === "fulfilled" ? trendData.value as RevenueTrendItem[] : [])
-      setLeads(leadsData.status === "fulfilled" ? ((leadsData.value as any).results || []) : [])
-      setLeadStats(leadStatsData.status === "fulfilled" ? leadStatsData.value as LeadStats : null)
-    } catch (err) {
-      console.error("Dashboard fetch error:", err)
-      setDashboardError("Dashboard data could not be loaded. Please refresh or check the API logs.")
-    } finally {
-      setLoading(false)
-    }
+  const fetchData = useCallback(async (initial = false) => {
+    if (initial) setLoading(true)
+    else setRefreshing(true)
+    setError("")
+    const [dash, act, paySum, pays, rev, leadList, leadSt] = await Promise.allSettled([
+      superadminApi.getDashboard(),
+      superadminApi.getActivity(10),
+      superadminApi.getPaymentSummary(),
+      superadminApi.getPayments({ page_size: "6", ordering: "-created_at", source: "platform" }),
+      superadminApi.getRevenueTrend(6),
+      superadminApi.getLeads({ page_size: "5" }),
+      superadminApi.getLeadStats(),
+    ])
+    if (dash.status === "fulfilled") setKpi(dash.value)
+    else setError("Platform totals could not be loaded. The other sections are still up to date.")
+    setActivity(act.status === "fulfilled" ? act.value : [])
+    setSummary(paySum.status === "fulfilled" ? paySum.value : null)
+    setPayments(pays.status === "fulfilled" ? ((pays.value as { results?: SubscriptionPayment[] }).results ?? []) : [])
+    setTrend(rev.status === "fulfilled" ? (rev.value as RevenueTrendItem[]) : [])
+    setLeads(leadList.status === "fulfilled" ? ((leadList.value as { results?: LeadItem[] }).results ?? []) : [])
+    setLeadStats(leadSt.status === "fulfilled" ? (leadSt.value as LeadStats) : null)
+    setLoadedAt(new Date())
+    setLoading(false)
+    setRefreshing(false)
   }, [])
 
   useEffect(() => {
-    fetchData()
+    fetchData(true)
   }, [fetchData])
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-32">
-        <Loader2 className="w-8 h-8 animate-spin text-violet-400" />
-      </div>
+  const health = useMemo(() => kpi?.tenant_subscription_health ?? [], [kpi])
+  const counts = useMemo(
+    () => ({
+      all: health.length,
+      active: health.filter((t) => t.status === "active").length,
+      trial: health.filter((t) => t.status === "trial").length,
+      overdue: health.filter((t) => OVERDUE.includes(t.status)).length,
+      inactive: health.filter((t) => INACTIVE.includes(t.status)).length,
+    }),
+    [health],
+  )
+
+  // Today's to-do: overdue tenants and renewals due within 3 days, biggest money first.
+  const attention = useMemo(() => {
+    const rows = health.filter(
+      (t) => OVERDUE.includes(t.status) || (["active", "trial"].includes(t.status) && t.days_left !== null && t.days_left <= 3),
     )
-  }
+    return rows.sort((a, b) => Number(b.mrr || 0) - Number(a.mrr || 0) || urgency(a) - urgency(b))
+  }, [health])
+  const atRisk = attention.reduce((s, t) => s + Number(t.mrr || 0), 0)
 
-  const statusBadge = (s: string) => {
-    switch (s) {
-      case "active":
-        return <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30"><CheckCircle2 className="w-3 h-3 mr-1" />Active</Badge>
-      case "trial":
-        return <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/30"><Clock className="w-3 h-3 mr-1" />Trial</Badge>
-      case "suspended":
-        return <Badge className="bg-red-500/20 text-red-400 border-red-500/30"><Ban className="w-3 h-3 mr-1" />Suspended</Badge>
-      case "past_due":
-        return <Badge className="bg-red-500/20 text-red-400 border-red-500/30"><Ban className="w-3 h-3 mr-1" />Past due</Badge>
-      case "expired":
-        return <Badge className="bg-red-500/20 text-red-400 border-red-500/30"><Ban className="w-3 h-3 mr-1" />Expired</Badge>
-      case "trial_expired":
-        return <Badge className="bg-orange-500/20 text-orange-300 border-orange-500/30"><Clock className="w-3 h-3 mr-1" />Trial expired</Badge>
-      case "inactive":
-        return <Badge className="bg-slate-500/20 text-slate-400 border-slate-500/30"><XCircle className="w-3 h-3 mr-1" />Inactive</Badge>
-      default:
-        return <Badge variant="outline" className="text-slate-400">{s}</Badge>
-    }
-  }
+  const filtered = useMemo(() => {
+    const rows = health.filter((t) => {
+      if (filter === "all") return true
+      if (filter === "overdue") return OVERDUE.includes(t.status)
+      if (filter === "inactive") return INACTIVE.includes(t.status)
+      return t.status === filter
+    })
+    return rows.sort((a, b) => urgency(a) - urgency(b))
+  }, [health, filter])
+  const shownHealth = showAllHealth ? filtered : filtered.slice(0, HEALTH_PREVIEW)
 
-  const kes = (v: number | string) => `KES ${Number(v || 0).toLocaleString()}`
-  const healthRows = kpi?.tenant_subscription_health || []
-  const expiredRows = healthRows.filter((tenant) => ["expired", "past_due", "trial_expired"].includes(tenant.status))
-  const filteredHealthRows = healthRows.filter((tenant) => {
-    if (healthFilter === "all") return true
-    if (healthFilter === "expired") return ["expired", "past_due", "trial_expired"].includes(tenant.status)
-    if (healthFilter === "inactive") return ["inactive", "cancelled"].includes(tenant.status)
-    return tenant.status === healthFilter
-  })
-  const healthSummary = [
-    {
-      key: "active" as const,
-      label: "Active subscriptions",
-      value: kpi?.active_tenants ?? 0,
-      helper: "Paid and currently unlocked",
-      color: "emerald" as const,
-      icon: CheckCircle2,
-    },
-    {
-      key: "trial" as const,
-      label: "Active trials",
-      value: kpi?.trial_tenants ?? 0,
-      helper: "Still inside trial window",
-      color: "amber" as const,
-      icon: Clock,
-    },
-    {
-      key: "expired" as const,
-      label: "Expired / overdue",
-      value: kpi?.expired_tenants ?? expiredRows.length,
-      helper: "Needs renewal follow-up",
-      color: "red" as const,
-      icon: Ban,
-    },
-    {
-      key: "inactive" as const,
-      label: "Inactive",
-      value: kpi?.inactive_tenants ?? 0,
-      helper: "Cancelled or inactive records",
-      color: "slate" as const,
-      icon: XCircle,
-    },
-  ]
+  const platformThisMonth = summary?.platform_this_month ?? null
+  const paying = counts.active
+  const today = new Date().toLocaleDateString("en-KE", { weekday: "long", day: "numeric", month: "long" })
 
-  const healthBadge = (status: string) => {
-    switch (status) {
-      case "active":
-        return <Badge className="border-emerald-500/30 bg-emerald-500/20 text-emerald-400">Active</Badge>
-      case "trial":
-        return <Badge className="border-amber-500/30 bg-amber-500/20 text-amber-400">Trial</Badge>
-      case "past_due":
-        return <Badge className="border-red-500/30 bg-red-500/20 text-red-400">Past due</Badge>
-      case "trial_expired":
-        return <Badge className="border-orange-500/30 bg-orange-500/20 text-orange-300">Trial expired</Badge>
-      case "expired":
-        return <Badge className="border-red-500/30 bg-red-500/20 text-red-400">Expired</Badge>
-      case "suspended":
-        return <Badge className="border-red-500/30 bg-red-500/20 text-red-400">Suspended</Badge>
-      case "cancelled":
-      case "inactive":
-        return <Badge className="border-slate-500/30 bg-slate-500/20 text-slate-400">Inactive</Badge>
-      default:
-        return <Badge variant="outline" className="border-slate-600 text-slate-400">{status || "Unknown"}</Badge>
-    }
-  }
-
-  const relativeExpiry = (tenant: TenantSubscriptionHealth) => {
-    if (tenant.days_left === null || tenant.days_left === undefined) return "No billing date"
-    if (tenant.days_left < 0) return `${Math.abs(tenant.days_left)}d overdue`
-    if (tenant.days_left === 0) return "Due today"
-    return `${tenant.days_left}d left`
-  }
+  if (loading) return <DashboardSkeleton />
 
   return (
     <div className="space-y-6">
       <PlatformWrappedBanner />
 
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-white">Platform Overview</h1>
-        <p className="text-slate-400 text-sm mt-1">Real-time metrics across all Netily tenants</p>
-      </div>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className={eyebrow}>{today}</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-white">Platform overview</h1>
+        </div>
+        <div className="flex items-center gap-3">
+          {loadedAt && (
+            <span className="text-xs text-slate-500" aria-live="polite">
+              Updated {loadedAt.toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" })}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => fetchData(false)}
+            disabled={refreshing}
+            className={cx(
+              "inline-flex h-9 items-center gap-2 rounded-lg border border-slate-700 px-3 text-sm text-slate-200 transition-colors hover:bg-slate-800 disabled:opacity-60",
+              focusRing,
+            )}
+          >
+            <RefreshCw className={cx("h-4 w-4", refreshing && "animate-spin motion-reduce:animate-none")} aria-hidden />
+            Refresh
+          </button>
+        </div>
+      </header>
 
-      {dashboardError && (
-        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-          {dashboardError}
+      {error && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          {error}
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <KPICard
-          title="Total Tenants"
-          value={kpi?.total_tenants ?? 0}
-          icon={Building2}
-          color="violet"
-          sub={`${kpi?.active_tenants ?? 0} active · ${kpi?.trial_tenants ?? 0} trial`}
-        />
-        <KPICard
-          title="Platform Users"
-          value={kpi?.total_users ?? 0}
-          icon={Users}
-          color="blue"
-          sub={`${kpi?.recent_signups ?? 0} new this month`}
-        />
-        <KPICard
-          title="Total Revenue"
-          value={kes(kpi?.total_revenue ?? 0)}
-          icon={CreditCard}
-          color="emerald"
-          sub="All-time subscription payments"
-        />
-        <KPICard
-          title="MRR"
-          value={kes(kpi?.mrr ?? 0)}
+      {/* 1. Headline numbers */}
+      <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile
+          featured
+          label="Monthly recurring revenue"
+          value={money(Number(kpi?.mrr ?? 0))}
           icon={TrendingUp}
-          color="amber"
-          sub="Monthly recurring revenue"
+          foot={<>From {num(paying)} paying tenant{paying === 1 ? "" : "s"}</>}
         />
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {healthSummary.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() => setHealthFilter((current) => current === item.key ? "all" : item.key)}
-            className={`rounded-xl border p-4 text-left transition hover:-translate-y-0.5 ${
-              healthFilter === item.key
-                ? "border-violet-400 bg-violet-500/15 shadow-lg shadow-violet-950/20"
-                : "border-slate-800 bg-slate-900 hover:border-slate-700"
-            }`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{item.label}</p>
-                <p className="mt-2 text-3xl font-black text-white">{item.value}</p>
-                <p className="mt-1 text-xs text-slate-500">{item.helper}</p>
-              </div>
-              <div className={`rounded-lg p-2 ${healthIconClass(item.color)}`}>
-                <item.icon className="h-5 w-5" />
-              </div>
-            </div>
-          </button>
-        ))}
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-white">Subscription Health</CardTitle>
-              <CardDescription className="text-slate-400">
-                {healthFilter === "all" ? "Active, trial, overdue, and inactive tenant accounts" : `${filteredHealthRows.length} tenant records in this view`}
-              </CardDescription>
-            </div>
-            {healthFilter !== "all" && (
-              <Button variant="ghost" size="sm" className="text-slate-300 hover:text-white" onClick={() => setHealthFilter("all")}>
-                Clear filter
-              </Button>
-            )}
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {filteredHealthRows.map((tenant) => (
-                <Link
-                  key={tenant.id}
-                  href={`/superadmin/tenants/${tenant.id}`}
-                  className="flex flex-col gap-3 rounded-lg border border-slate-800 bg-slate-950/40 p-4 transition hover:border-slate-700 hover:bg-slate-800/50 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold text-white">{tenant.company_name}</p>
-                      {healthBadge(tenant.status)}
-                    </div>
-                    <p className="mt-1 text-xs text-slate-500">{tenant.subdomain}.netily.co.ke · {tenant.company_email || "No email"}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center justify-between gap-6 sm:justify-end">
-                    <div>
-                      <p className="text-xs text-slate-500">MRR</p>
-                      <p className="text-sm font-bold text-emerald-400">{kes(tenant.mrr)}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-slate-500">Billing</p>
-                      <p className={`text-sm font-semibold ${tenant.days_left !== null && tenant.days_left < 0 ? "text-red-400" : "text-slate-300"}`}>
-                        {relativeExpiry(tenant)}
-                      </p>
-                    </div>
-                    <ArrowUpRight className="h-4 w-4 text-slate-500" />
-                  </div>
-                </Link>
-              ))}
-              {filteredHealthRows.length === 0 && (
-                <p className="py-10 text-center text-sm text-slate-500">No tenants match this subscription view.</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-white flex items-center gap-2">
-                  <BarChart3 className="w-5 h-5 text-emerald-400" />
-                  Revenue Trend
-                </CardTitle>
-                <CardDescription className="text-slate-400">Last 6 months</CardDescription>
-              </div>
-              {paymentSummary && (
-                <div className="text-right">
-                  <p className="text-xs text-slate-500">This Month</p>
-                  <p className="text-lg font-bold text-emerald-400">{kes(paymentSummary.this_month)}</p>
-                  {paymentSummary.pct_change !== undefined && (
-                    <p className={`text-xs ${Number(paymentSummary.pct_change) >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                      {Number(paymentSummary.pct_change) >= 0 ? '+' : ''}{paymentSummary.pct_change}% vs last month
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {revenueTrend.length > 0 ? (
-              <div className="flex items-end gap-2 h-40">
-                {revenueTrend.map((item, i) => {
-                  const max = Math.max(...revenueTrend.map(r => Number(r.revenue || 0)), 1)
-                  const height = (Number(item.revenue || 0) / max) * 100
-                  return (
-                    <div key={i} className="flex-1 flex flex-col items-center gap-1">
-                      <span className="text-[10px] text-slate-400">{kes(item.revenue)}</span>
-                      <div
-                        className="w-full rounded-t-md bg-emerald-500/30 border border-emerald-500/50 transition-all"
-                        style={{ height: `${Math.max(height, 4)}%` }}
-                      />
-                      <span className="text-[10px] text-slate-500">{item.month}</span>
-                    </div>
-                  )
-                })}
-              </div>
+        <StatTile
+          label="Netily revenue this month"
+          value={platformThisMonth == null ? "—" : money(platformThisMonth)}
+          icon={CreditCard}
+          foot={
+            summary?.platform_last_month != null ? (
+              <>
+                <Delta v={summary.platform_pct_change ?? null} />
+                <span>vs {money(summary.platform_last_month)} last month</span>
+              </>
             ) : (
-              <p className="text-sm text-slate-500 text-center py-8">No revenue data yet</p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+              "Subscription payments"
+            )
+          }
+        />
+        <StatTile
+          label="Tenants"
+          value={num(kpi?.total_tenants ?? 0)}
+          icon={Building2}
+          onClick={() => setFilter("all")}
+          title="Show every tenant in Subscription health"
+          foot={
+            <>
+              <span className="text-emerald-400">{num(counts.active)} active</span>·<span className="text-amber-300">{num(counts.trial)} trial</span>·
+              <span className={counts.overdue ? "text-red-400" : undefined}>{num(counts.overdue)} overdue</span>
+            </>
+          }
+        />
+        <StatTile
+          label="Platform users"
+          value={num(kpi?.total_users ?? 0)}
+          icon={Users}
+          foot={<>{num(kpi?.recent_signups ?? 0)} new this month</>}
+        />
+      </section>
 
-      {/* Payments & Leads Row */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Recent Payments */}
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-white flex items-center gap-2">
-                <CreditCard className="w-5 h-5 text-emerald-400" />
-                Recent Payments
-              </CardTitle>
-              <CardDescription className="text-slate-400">
-                {paymentSummary ? `${kes(paymentSummary.total)} total revenue` : 'Subscription payments'}
-              </CardDescription>
-            </div>
-            <Link href="/superadmin/payments">
-              <Button variant="ghost" size="sm" className="text-violet-400 hover:text-violet-300">
-                View All <ArrowUpRight className="w-4 h-4 ml-1" />
-              </Button>
+      {/* 2 + 3. Needs attention and revenue */}
+      <div className="grid gap-6 xl:grid-cols-5">
+        <Panel
+          className="xl:col-span-2"
+          title="Needs attention"
+          icon={AlertTriangle}
+          description={
+            attention.length
+              ? `${attention.length} tenant${attention.length === 1 ? "" : "s"} overdue or due within 3 days · ${money(atRisk)} MRR at stake`
+              : "Overdue tenants and renewals due within 3 days"
+          }
+          bodyClassName="px-2 pb-2 pt-3"
+        >
+          {attention.length ? (
+            <ul className="divide-y divide-slate-800/80">
+              {attention.slice(0, 6).map((t) => {
+                const overdue = OVERDUE.includes(t.status)
+                return (
+                  <li key={t.id}>
+                    <Link
+                      href={`/superadmin/tenants/${t.id}`}
+                      className={cx("flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-slate-800/50", focusRing)}
+                    >
+                      <span className={cx("h-2 w-2 shrink-0 rounded-full", overdue ? "bg-red-400" : "bg-amber-400")} aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-white">{t.company_name}</span>
+                        <span className={cx("text-xs", overdue ? "text-red-300" : "text-amber-200")}>
+                          {healthLabel[t.status] ?? titleCase(t.status)} · {billingText(t)}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block text-sm font-semibold tabular-nums text-slate-100">{money(Number(t.mrr || 0))}</span>
+                        <span className="text-[11px] text-slate-500">MRR</span>
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <EmptyState icon={CheckCircle2} title="Everyone is paid up">
+              No tenant is overdue and no renewal is due in the next 3 days.
+            </EmptyState>
+          )}
+          {attention.length > 6 && (
+            <button
+              type="button"
+              onClick={() => {
+                setFilter("overdue")
+                document.getElementById("subscription-health")?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }}
+              className={cx("mt-1 w-full rounded-lg px-3 py-2 text-xs font-medium text-violet-300 hover:bg-slate-800/50", focusRing)}
+            >
+              See all {attention.length} in Subscription health
+            </button>
+          )}
+        </Panel>
+
+        <Panel
+          className="xl:col-span-3"
+          title="Netily revenue"
+          icon={BarChart3}
+          description="Subscription payments over the last 6 months, by the date they were paid"
+          action={
+            <Link href="/superadmin/financial-reports" className={cx("inline-flex items-center gap-1 rounded-md text-xs font-medium text-violet-300 hover:text-violet-200", focusRing)}>
+              Financial reports <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
             </Link>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {recentPayments.map((p) => (
-                <div key={p.id} className="flex items-center justify-between p-3 rounded-lg bg-slate-800/50">
-                  <div>
-                    <p className="text-sm font-medium text-white">{p.company_name || 'Unknown'}</p>
-                    <p className="text-xs text-slate-500">{p.plan_name} · {p.method || 'M-Pesa'}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-bold text-emerald-400">{kes(p.amount)}</p>
-                    <p className="text-[10px] text-slate-500">
-                      {p.created_at ? new Date(p.created_at).toLocaleDateString() : '—'}
-                    </p>
-                  </div>
-                </div>
-              ))}
-              {recentPayments.length === 0 && (
-                <p className="text-sm text-slate-500 text-center py-8">No payments yet</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Leads */}
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-white flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-blue-400" />
-                Leads
-              </CardTitle>
-              <CardDescription className="text-slate-400">
-                {leadStats ? `${leadStats.total} total · ${leadStats.this_month} this month` : 'Landing page submissions'}
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {/* Lead stats mini cards */}
-            {leadStats && (
-              <div className="grid grid-cols-3 gap-2 mb-4">
-                <div className="bg-slate-800/50 rounded-lg p-2 text-center">
-                  <p className="text-lg font-bold text-blue-400">{leadStats.last_7_days}</p>
-                  <p className="text-[10px] text-slate-500">Last 7 days</p>
-                </div>
-                <div className="bg-slate-800/50 rounded-lg p-2 text-center">
-                  <p className="text-lg font-bold text-violet-400">{leadStats.last_30_days}</p>
-                  <p className="text-[10px] text-slate-500">Last 30 days</p>
-                </div>
-                <div className="bg-slate-800/50 rounded-lg p-2 text-center">
-                  <p className="text-lg font-bold text-emerald-400">{leadStats.total}</p>
-                  <p className="text-[10px] text-slate-500">All time</p>
-                </div>
+          }
+        >
+          {trend.some((t) => Number(t.revenue) > 0) ? (
+            <>
+              <RevenueChart
+                labels={trend.map((t) => monthLabel(t.month))}
+                series={[{ key: "revenue", label: "Revenue", color: "var(--chart-1, #8b5cf6)", values: trend.map((t) => Number(t.revenue || 0)) }]}
+                format={(v) => money(v)}
+                caption="Netily subscription revenue by month"
+                height={200}
+              />
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <ChartLegend items={[{ label: "Revenue", color: "var(--chart-1, #8b5cf6)" }]} />
+                <span className="text-xs text-slate-400">
+                  {num(trend.reduce((s, t) => s + (t.count || 0), 0))} payments · {money(trend.reduce((s, t) => s + Number(t.revenue || 0), 0))} in 6 months
+                </span>
               </div>
-            )}
-            <div className="space-y-3">
-              {leads.map((l) => (
-                <div key={l.id} className="flex items-start justify-between p-3 rounded-lg bg-slate-800/50">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-white truncate">{l.name}</p>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <Mail className="w-3 h-3 text-slate-500" />
-                      <p className="text-xs text-slate-400 truncate">{l.email}</p>
-                    </div>
-                    {l.lead_source && (
-                      <p className="mt-1 inline-flex rounded-full border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-300">
-                        {l.lead_source}
-                      </p>
-                    )}
-                    {l.company_name && (
-                      <p className="text-xs text-slate-500 mt-0.5">{l.company_name}</p>
-                    )}
+              <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-slate-800 pt-4">
+                {[
+                  ["This month", Number(trend[trend.length - 1]?.revenue || 0)],
+                  ["Last month", Number(trend[trend.length - 2]?.revenue || 0)],
+                  ["6-month average", trend.reduce((s, t) => s + Number(t.revenue || 0), 0) / Math.max(trend.length, 1)],
+                ].map(([k, v]) => (
+                  <div key={String(k)} className="min-w-0">
+                    <dt className={eyebrow}>{k}</dt>
+                    <dd className="mt-1 truncate text-base font-semibold tabular-nums text-white">{money(Number(v))}</dd>
                   </div>
-                  <span className="text-[10px] text-slate-500 shrink-0 ml-2">
-                    {new Date(l.created_at).toLocaleDateString()}
-                  </span>
-                </div>
-              ))}
-              {leads.length === 0 && (
-                <p className="text-sm text-slate-500 text-center py-8">No leads yet</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+                ))}
+              </dl>
+            </>
+          ) : (
+            <EmptyState icon={BarChart3} title="No revenue yet">
+              Subscription payments will appear here by month.
+            </EmptyState>
+          )}
+        </Panel>
       </div>
 
-      {/* Tenants & Activity Row */}
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Recent Tenants */}
-        <Card className="lg:col-span-2 bg-slate-900 border-slate-800">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-white">Recent Tenants</CardTitle>
-              <CardDescription className="text-slate-400">Latest ISPs on the platform</CardDescription>
-            </div>
-            <Link href="/superadmin/tenants">
-              <Button variant="ghost" size="sm" className="text-violet-400 hover:text-violet-300">
-                View All <ArrowUpRight className="w-4 h-4 ml-1" />
-              </Button>
-            </Link>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {tenants.map((t) => (
-                <Link
-                  key={t.id}
-                  href={`/superadmin/tenants/${t.id}`}
-                  className="flex items-center justify-between p-3 rounded-lg bg-slate-800/50 hover:bg-slate-800 transition-colors"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-white">{t.company_name}</p>
-                    <p className="text-xs text-slate-500">{t.subdomain} · {t.company_email}</p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    {statusBadge(t.status)}
-                    <span className="text-xs text-slate-500 hidden sm:block">
-                      {new Date(t.created_at).toLocaleDateString()}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-              {tenants.length === 0 && (
-                <p className="text-sm text-slate-500 text-center py-8">No tenants yet</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+      {/* 4. Subscription health */}
+      <Panel
+        title="Subscription health"
+        icon={Gauge}
+        description="Every tenant's subscription, most urgent first"
+        action={
+          <Segmented<HealthFilter>
+            label="Filter tenants by subscription status"
+            value={filter}
+            onChange={(v) => {
+              setFilter(v)
+              setShowAllHealth(false)
+            }}
+            options={[
+              { v: "all", l: `All ${counts.all}` },
+              { v: "active", l: `Active ${counts.active}` },
+              { v: "trial", l: `Trial ${counts.trial}` },
+              { v: "overdue", l: `Overdue ${counts.overdue}` },
+              { v: "inactive", l: `Inactive ${counts.inactive}` },
+            ]}
+          />
+        }
+        bodyClassName="px-0 pb-2 pt-3"
+      >
+        <div id="subscription-health" className="scroll-mt-24 overflow-x-auto">
+          {filtered.length ? (
+            <table className="w-full text-sm">
+              <caption className="sr-only">Tenant subscriptions</caption>
+              <thead>
+                <tr className="border-b border-slate-800 text-left">
+                  <th scope="col" className={cx(eyebrow, "px-5 py-2 font-semibold")}>Tenant</th>
+                  <th scope="col" className={cx(eyebrow, "hidden px-3 py-2 font-semibold sm:table-cell")}>Status</th>
+                  <th scope="col" className={cx(eyebrow, "hidden px-3 py-2 font-semibold md:table-cell")}>Plan</th>
+                  <th scope="col" className={cx(eyebrow, "hidden px-3 py-2 text-right font-semibold sm:table-cell")}>MRR</th>
+                  <th scope="col" className={cx(eyebrow, "px-5 py-2 text-right font-semibold")}>
+                    <span className="sm:hidden">MRR · </span>Billing
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {shownHealth.map((t) => (
+                  <tr key={t.id} className="group transition-colors hover:bg-slate-800/40">
+                    <td className="max-w-0 px-5 py-3 sm:max-w-none">
+                      <Link href={`/superadmin/tenants/${t.id}`} className={cx("block min-w-0 rounded", focusRing)}>
+                        <span className="block truncate font-medium text-white group-hover:text-violet-200">{t.company_name}</span>
+                        <span className="block truncate text-xs text-slate-500">{t.subdomain}.netily.co.ke</span>
+                        <span className="mt-1.5 block sm:hidden">
+                          <Pill tone={statusTone(t.status)} dot>{healthLabel[t.status] ?? titleCase(t.status)}</Pill>
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="hidden px-3 py-3 sm:table-cell">
+                      <Pill tone={statusTone(t.status)} dot>{healthLabel[t.status] ?? titleCase(t.status)}</Pill>
+                    </td>
+                    <td className="hidden px-3 py-3 text-slate-300 md:table-cell">{t.subscription_plan || "—"}</td>
+                    <td className="hidden px-3 py-3 text-right font-medium tabular-nums text-slate-100 sm:table-cell">{money(Number(t.mrr || 0))}</td>
+                    <td
+                      className={cx(
+                        "px-5 py-3 text-right tabular-nums",
+                        t.days_left !== null && t.days_left < 0 ? "font-medium text-red-300" : t.days_left !== null && t.days_left <= 3 ? "text-amber-200" : "text-slate-300",
+                      )}
+                      title={t.subscription_expiry ? `Renews ${fdate(t.subscription_expiry)}` : undefined}
+                    >
+                      <span className="block font-medium text-slate-100 sm:hidden">{money(Number(t.mrr || 0))}</span>
+                      <span className="whitespace-nowrap">{billingText(t)}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <EmptyState icon={Gauge} title="No tenants in this view">
+              Choose another filter to see more tenants.
+            </EmptyState>
+          )}
+        </div>
+        {filtered.length > HEALTH_PREVIEW && (
+          <div className="flex items-center justify-between border-t border-slate-800 px-5 pt-2">
+            <span className="text-xs text-slate-500">
+              Showing {shownHealth.length} of {filtered.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowAllHealth((v) => !v)}
+              aria-expanded={showAllHealth}
+              className={cx("rounded-md px-2 py-1.5 text-xs font-medium text-violet-300 hover:text-violet-200", focusRing)}
+            >
+              {showAllHealth ? "Show fewer" : `Show all ${filtered.length}`}
+            </button>
+          </div>
+        )}
+      </Panel>
 
-        {/* Activity Feed */}
-        <Card className="bg-slate-900 border-slate-800">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-white">Activity</CardTitle>
-              <CardDescription className="text-slate-400">Recent platform events</CardDescription>
-            </div>
-            <Link href="/superadmin/activity">
-              <Button variant="ghost" size="sm" className="text-violet-400 hover:text-violet-300">
-                All <ArrowUpRight className="w-4 h-4 ml-1" />
-              </Button>
-            </Link>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {activity.slice(0, 8).map((a, i) => (
-                <div key={i} className="flex items-start gap-3">
-                  <div className={`mt-1 w-2 h-2 rounded-full flex-shrink-0 ${a.type === "login" ? "bg-blue-400" : "bg-emerald-400"}`} />
-                  <div className="min-w-0">
-                    <p className="text-xs text-slate-300 truncate">{a.detail}</p>
-                    <p className="text-[10px] text-slate-500">
-                      {a.actor} · {a.timestamp ? new Date(a.timestamp).toLocaleString() : "—"}
-                    </p>
-                  </div>
+      {/* 5. What just happened */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Panel
+          title="Recent payments"
+          icon={CreditCard}
+          description={summary?.platform_total != null ? `${money(summary.platform_total)} all-time subscription revenue` : "Latest subscription payments"}
+          action={<ViewAll href="/superadmin/subscription-payments" />}
+          bodyClassName="px-2 pb-2 pt-3"
+        >
+          {payments.length ? (
+            <ul className="divide-y divide-slate-800/70">
+              {payments.map((p) => (
+                <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-white">{p.company_name || "Unknown"}</span>
+                    <span className="block truncate text-xs text-slate-500">
+                      {p.plan_name || "Subscription"} · {titleCase(p.payment_method) || "M-Pesa"}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-sm font-semibold tabular-nums text-emerald-300">{money(Number(p.amount || 0))}</span>
+                    <span className="text-[11px] text-slate-500">{fdate(p.completed_at || p.created_at, { day: "numeric", month: "short" })}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon={CreditCard} title="No payments yet" />
+          )}
+        </Panel>
+
+        <Panel
+          title="Leads"
+          icon={UserPlus}
+          description={leadStats ? `${num(leadStats.total)} all time` : "Website enquiries"}
+          action={<ViewAll href="/superadmin/leads" />}
+          bodyClassName="px-2 pb-2 pt-3"
+        >
+          {leadStats && (
+            <dl className="mx-3 mb-2 grid grid-cols-3 gap-2">
+              {[
+                ["7 days", leadStats.last_7_days],
+                ["30 days", leadStats.last_30_days],
+                ["This month", leadStats.this_month],
+              ].map(([k, v]) => (
+                <div key={String(k)} className="rounded-lg bg-slate-950/50 px-2 py-2 text-center">
+                  <dd className="text-base font-semibold tabular-nums text-white">{num(Number(v))}</dd>
+                  <dt className="text-[10px] text-slate-500">{k}</dt>
                 </div>
               ))}
-              {activity.length === 0 && (
-                <p className="text-sm text-slate-500 text-center py-8">No activity yet</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+            </dl>
+          )}
+          {leads.length ? (
+            <ul className="divide-y divide-slate-800/70">
+              {leads.map((l) => (
+                <li key={l.id} className="flex items-start gap-3 px-3 py-2.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-white">{l.name}</span>
+                    <span className="flex min-w-0 items-center gap-1 text-xs text-slate-400">
+                      <Mail className="h-3 w-3 shrink-0 text-slate-500" aria-hidden />
+                      <span className="truncate">{l.company_name || l.email}</span>
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[11px] text-slate-500">{fdate(l.created_at, { day: "numeric", month: "short" })}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState icon={UserPlus} title="No leads yet" />
+          )}
+        </Panel>
+
+        <Panel
+          title="Activity"
+          icon={Activity}
+          description="Recent platform events"
+          action={<ViewAll href="/superadmin/activity" />}
+          bodyClassName="px-2 pb-2 pt-3"
+        >
+          {activity.length ? (
+            <ol className="relative px-3">
+              {activity.slice(0, 7).map((a, i) => (
+                <li key={i} className="relative flex gap-3 pb-3 last:pb-1">
+                  <span className="relative mt-1.5 flex flex-col items-center" aria-hidden>
+                    <span className={cx("h-2 w-2 rounded-full", a.type === "login" ? "bg-sky-400" : "bg-emerald-400")} />
+                    {i < Math.min(activity.length, 7) - 1 && <span className="mt-1 w-px flex-1 bg-slate-800" style={{ minHeight: 24 }} />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs leading-snug text-slate-200">{a.detail}</span>
+                    <span className="text-[11px] text-slate-500">
+                      {a.actor} · {fdatetime(a.timestamp)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <EmptyState icon={Activity} title="No activity yet" />
+          )}
+        </Panel>
       </div>
     </div>
   )
 }
 
-// ── Sub-components ──
-
-function KPICard({
-  title,
-  value,
-  icon: Icon,
-  color,
-  sub,
-}: {
-  title: string
-  value: string | number
-  icon: React.ElementType
-  color: "violet" | "blue" | "emerald" | "amber"
-  sub?: string
-}) {
-  const colors = {
-    violet: "bg-violet-500/20 text-violet-400",
-    blue: "bg-blue-500/20 text-blue-400",
-    emerald: "bg-emerald-500/20 text-emerald-400",
-    amber: "bg-amber-500/20 text-amber-400",
-  }
+function ViewAll({ href }: { href: string }) {
   return (
-    <Card className="bg-slate-900 border-slate-800">
-      <CardContent className="p-5">
-        <div className="flex items-start justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">{title}</p>
-            <p className="text-2xl font-bold text-white mt-1">{value}</p>
-            {sub && <p className="text-xs text-slate-500 mt-1">{sub}</p>}
-          </div>
-          <div className={`p-2 rounded-lg ${colors[color]}`}>
-            <Icon className="w-5 h-5" />
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    <Link href={href} className={cx("inline-flex items-center gap-1 rounded-md text-xs font-medium text-violet-300 hover:text-violet-200", focusRing)}>
+      View all <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
+    </Link>
   )
 }
 
-function healthIconClass(color: "emerald" | "amber" | "red" | "slate") {
-  const colors = {
-    emerald: "bg-emerald-500/20 text-emerald-400",
-    amber: "bg-amber-500/20 text-amber-400",
-    red: "bg-red-500/20 text-red-400",
-    slate: "bg-slate-500/20 text-slate-400",
-  }
-  return colors[color]
+function DashboardSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="Loading dashboard">
+      <div className="space-y-2">
+        <Bone className="h-3 w-40" />
+        <Bone className="h-7 w-64" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Bone key={i} className="h-[124px] rounded-2xl" />
+        ))}
+      </div>
+      <div className="grid gap-6 xl:grid-cols-5">
+        <Bone className="h-80 rounded-2xl xl:col-span-2" />
+        <Bone className="h-80 rounded-2xl xl:col-span-3" />
+      </div>
+      <Bone className="h-96 rounded-2xl" />
+    </div>
+  )
 }

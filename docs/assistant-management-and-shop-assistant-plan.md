@@ -348,61 +348,55 @@ This needs fixing before the shop assistant ships, so it answers from live price
 
 ## 11. Progress tracker
 
-### Done (2026-12-10)
+### Done
 
-- **Tenant assistant, account context and advice** (backend, `apps/ai_assistant`). Five new read tools:
-  - `get_top_subscribers`
-  - `get_hotspot_performance`
-  - `get_retention_summary`
-  - `get_payment_health`
-  - `get_business_snapshot` (each section respects the user's role)
+**2026-12-10**
+- **Tenant assistant, account context and advice.** Top subscribers, hotspot performance, retention, payment health and business snapshot tools, plus a grounded "What I'd do" advice section.
+- **Greeting card ask bar.**
+- **Shop banner slider.**
 
-  The system prompt adds tool routing and a grounded "What I'd do" advisor section with an ISP playbook. Suggestions are updated, and the reply limit is raised to 2,048 tokens. 13 new tests; 65 assistant tests pass.
-- **Greeting card ask bar** (frontend). `GreetingAskBar` with rotating example questions sends a question to the assistant as a new chat, through `assistant-bus.ts` (one shared status request and an ask event).
-- **Shop banner slider and superadmin Banners tab:** shipped. The banners are live in the API but not yet on the site (8.4).
-- **This plan**, researched by the junior designer subagents (data, superadmin UI, shop).
+**2026-12-11 to 2026-12-23: Phase 1, telemetry**
+- Each assistant reply records `latency_ms`, `model_ms`, `model_attempts`, `fallback_used`, `unanswered`, `topic`, `redaction_hits` and `rounds`.
+- New `AIEvent` table for availability, rate-limit, budget and turn failures.
+- Indexes on `AIMessage(role, created_at)` and `AIToolCall(created_at)`.
+- Migration `ai_assistant` 0002.
+
+**Phase 2: rollup and endpoints**
+- Public `superadmin.AIUsageDaily` (migration 0010), counts only.
+- Hourly Celery task (`assistant-usage-rollup-hourly`, minute 12) using `run_across_schemas`.
+- Endpoints for overview, quality, tenants, single tenant (live for today) and per-tenant controls.
+
+**Phases 3 and 4: superadmin UI and controls**
+- Assistant nav item.
+- `/superadmin/assistant` with these tabs:
+  - **Overview:** questions, tenants using, helpful rate, unanswered rate, daily chart.
+  - **Tenants:** questions, helpful, unanswered, tokens.
+  - **Quality:** topics, model attempts, tool outcomes, limits and failures.
+- Tenant detail Assistant tab:
+  - on/off switch, with confirmation, logged in `SuperAdminActivityLog`
+  - platform status, model and limits
+  - usage tiles and daily chart
+- The superadmin kit and revenue chart are moved to `app/superadmin/components/`.
+
+**Also done**
+- **Failed-payment insight:** grouped into cancelled by customer, no response / timed out, wrong PIN and other (with the main other reasons), plus a tip for the biggest cause. The payment-health tool returns the same groups.
+- **Insight panel redesign.**
+- **Superadmin home rebuilt.** Platform revenue is dated by payment date, and new `platform_*` fields come from the payment summary.
+- **Shop Support widget:** uses the shop's `whatsapp_number` setting; class typo fixed.
 
 ### Not yet done
 
-**Superadmin Assistant Management & Analytics** (sections 4–7):
-
-- [ ] Phase 1 telemetry on `AIMessage`:
-  - [ ] `latency_ms`, `model_ms`
-  - [ ] `fallback_used` and the Gemini attempts
-  - [ ] `unanswered`, `topic`, `redaction_hits`, `rounds`
-- [ ] Phase 1 failure and event logging:
-  - [ ] `AIEvent` table for rate-limit, budget and disabled refusals
-  - [ ] `AIInsightEvent` for insights shown, clicked and dismissed
-- [ ] Phase 1 indexes on `AIToolCall(created_at)` and `AIMessage(role, created_at)`
-- [ ] Phase 1 retention purge task
-- [ ] Phase 2 public-schema `AIUsageDaily` rollup, with an hourly Celery task using `run_across_schemas`
-- [ ] Phase 2 cost price table
-- [ ] Phase 2 superadmin endpoints `/superadmin/assistant/...`
-- [ ] Phase 3 move the superadmin kit (`tenants/[id]/components/kit.tsx`) to a shared folder
-- [ ] Phase 3 Assistant nav item
-- [ ] Phase 3 Overview and Tenants tabs
-- [ ] Phase 3 tenant detail Assistant tab
-- [ ] Phase 4 Quality tab
-- [ ] Phase 4 Controls tab:
-  - [ ] kill switch moved from env to the DB
-  - [ ] per-tenant on/off switch
-  - [ ] per-tenant budget and rate overrides on `GlobalSystemSettings`
-  - [ ] `SuperAdminActivityLog` entries for every change
-- [ ] Owner decisions (section 10): cost prices, paid add-on or not, superadmin content access, retention period
-
-**Shop:**
-
-- [ ] **Phase 0: production frontend not reading the shop API (8.4).** Run the diagnostic and fix the container's API URL, network or timeout. This also makes the banners and catalogue edits appear.
-- [ ] Phase 5 shop assistant v1:
-  - [ ] upgrade the "Shop Support" pill
+- [ ] Cost estimate: needs per-token prices for each model (owner decision, section 10).
+- [ ] Platform-wide controls in the database (kill switch, default limits) and per-tenant budget and rate overrides. Today these are environment settings, shown read-only.
+- [ ] `AIInsightEvent` (insights shown, clicked, dismissed) and the retention purge task (owner decision on the retention period).
+- [ ] Needs-attention list on the Assistant overview (budget hit, high error rate, low rating, enabled but unused).
+- [ ] **Phase 5 shop assistant v1:**
+  - [ ] turn the Shop Support pill into the assistant
   - [ ] `app/internal-api/shop-chat/route.ts` with catalogue retrieval
   - [ ] product cards rendered from data
-  - [ ] add to cart, checkout and WhatsApp handoffs
+  - [ ] cart, checkout and WhatsApp handoffs
   - [ ] "Ask about this product" on product pages
-  - [ ] no-results entry point
-  - [ ] chips from live categories
-  - [ ] hidden on `/shop/admin`
-- [ ] Phase 6 `ShopAssistantDaily` metrics and a Shop tab in the superadmin Assistant area
-- [ ] Fix the existing Shop Support widget: hard-coded WhatsApp number (should use the `whatsapp_number` setting) and the `text-whiteshadow-xl` class typo
-- [ ] Write the shop policies the assistant will quote: delivery fees and times by region, returns window, warranty terms; later compatibility notes, bulk and quote pricing, and VAT
-- [ ] Move the shop Toaster away from bottom-right before the assistant pill lands there
+  - [ ] hide on `/shop/admin`
+  - [ ] move the Toaster away from bottom-right
+- [ ] Phase 6 `ShopAssistantDaily` and a Shop tab in the superadmin Assistant area.
+- [ ] Shop policies the assistant will quote: delivery fees and times, returns window, warranty terms.

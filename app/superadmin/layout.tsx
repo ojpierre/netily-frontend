@@ -20,6 +20,7 @@ import {
   ChevronRight,
   Bell,
   BarChart3,
+  Sparkles,
   Package,
   ScrollText,
   FileText,
@@ -79,6 +80,7 @@ const navSections: NavSection[] = [
     items: [
       { name: "Dashboard", href: "/superadmin", icon: LayoutDashboard },
       { name: "Analytics", href: "/superadmin/analytics", icon: BarChart3 },
+      { name: "Assistant", href: "/superadmin/assistant", icon: Sparkles },
       { name: "Server Stats", href: "/superadmin/server-stats", icon: Server },
     ],
   },

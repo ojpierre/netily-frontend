@@ -631,9 +631,18 @@ export interface AccountBalanceSnapshotPayload {
 }
 
 export interface PaymentSummary {
+  /** Combined: Netily subscriptions plus tenants' own customer payments. */
   total_revenue: number
   this_month: number
   last_month: number
+  pct_change?: number
+  tenant_total_revenue?: number
+  tenant_this_month?: number
+  /** Netily's own subscription revenue, dated by when it was paid. */
+  platform_total?: number
+  platform_this_month?: number
+  platform_last_month?: number
+  platform_pct_change?: number | null
   currency: string
 }
 
@@ -1598,6 +1607,30 @@ class SuperadminApiService {
     return this.request(`/superadmin/tenants/${id}/insights/${refresh ? "?refresh=1" : ""}`)
   }
 
+  async getAssistantAnalytics(section: "overview" | "quality", days: number) {
+    return this.request<AssistantAnalytics>(`/superadmin/assistant/${section}/?days=${days}`)
+  }
+
+  async getAssistantTenants(days: number, page: number, search: string) {
+    const params = new URLSearchParams({ days: String(days), page: String(page), search })
+    return this.request<PaginatedResponse<AssistantTenant>>(`/superadmin/assistant/tenants/?${params}`)
+  }
+
+  async getTenantAssistant(id: string, days: number) {
+    return this.request<AssistantAnalytics>(`/superadmin/assistant/tenants/${encodeURIComponent(id)}/?days=${days}`)
+  }
+
+  async getTenantAssistantControls(id: string) {
+    return this.request<AssistantControls>(`/superadmin/assistant/tenants/${encodeURIComponent(id)}/controls/`)
+  }
+
+  async setTenantAssistantEnabled(id: string, enabled: boolean) {
+    return this.request<AssistantControls & { changed: boolean }>(
+      `/superadmin/assistant/tenants/${encodeURIComponent(id)}/controls/`,
+      { method: "PATCH", body: JSON.stringify({ enabled }) },
+    )
+  }
+
   async getTenantAuditLog(id: string, params?: Record<string, string>): Promise<PaginatedResponse<AuditLogEntry>> {
     const qs = params ? "?" + new URLSearchParams(params).toString() : ""
     return this.request(`/superadmin/tenants/${id}/audit-log/${qs}`)
@@ -2372,6 +2405,39 @@ class SuperadminApiService {
       }
       send(false)
     })
+  }
+}
+
+export interface AssistantAnalytics {
+  data_as_of: string | null
+  latest_daily_data_as_of: string | null
+  totals: Record<string, number>
+  tenants_using?: number
+  daily?: Array<{ date: string; questions?: number; turns?: number; active_users?: number }>
+  topics?: Record<string, number>
+  tools?: Record<string, { ok: number; denied: number; error: number }>
+  model_attempt_codes?: Record<string, number>
+  events?: Array<{ kind: string; code: string; count: number }>
+}
+
+export interface AssistantTenant {
+  tenant_id: string
+  name: string
+  subdomain: string
+  totals: Record<string, number>
+  daily_questions?: Array<{ date: string; questions: number }>
+}
+
+export interface AssistantControls {
+  tenant_id: string
+  enabled: boolean
+  platform: {
+    kill_switch_on: boolean
+    configured: boolean
+    models: string[]
+    daily_token_budget: number
+    user_rate_per_minute: number
+    tenant_rate_per_hour: number
   }
 }
 
