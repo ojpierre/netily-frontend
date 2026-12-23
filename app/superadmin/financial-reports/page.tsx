@@ -41,6 +41,7 @@ const accountNames: Record<PlatformExpenditureLedger, string> = {
   primary: "Account 1",
   new_business: "Account 2",
 }
+const MOVEMENT_ROWS = 40
 
 function ymd(value: Date) {
   return value.toISOString().slice(0, 10)
@@ -132,6 +133,16 @@ export default function FinancialReportsPage() {
       toast.error(error?.message || "Could not download the recovery backup")
     }
   }
+
+  // Money movement for the selected account. A transfer has one row per side;
+  // the combined view keeps only the sending side and shows it as "A → B".
+  const movementRows = useMemo(() => {
+    const events = report?.recent_events ?? []
+    const rows = view === "combined"
+      ? events.filter((e) => !(e.type === "transfer" && e.direction === "in"))
+      : events.filter((e) => e.account === view)
+    return rows.slice(0, MOVEMENT_ROWS)
+  }, [report, view])
 
   const summary: FinancialSummary | null = report
     ? view === "combined" ? report.combined : report.accounts[view]
@@ -310,15 +321,24 @@ export default function FinancialReportsPage() {
         </Card>
 
         <Card className="border-slate-800 bg-slate-900">
-          <CardHeader><CardTitle className="text-white">Recent money movement</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-white">Recent money movement</CardTitle><p className="text-xs text-slate-500">{view === "combined" ? "Both accounts" : accountNames[view]} · newest {MOVEMENT_ROWS} in this period · switch account above to see only its movements</p></CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[720px] text-left text-sm">
                 <thead className="border-b border-slate-800 text-xs uppercase text-slate-500"><tr><th className="pb-3">Date</th><th className="pb-3">Account</th><th className="pb-3">Event</th><th className="pb-3">Reference</th><th className="pb-3 text-right">Amount</th><th className="pb-3 text-right">Map</th></tr></thead>
                 <tbody className="divide-y divide-slate-800">
-                  {report?.recent_events.map((event, index) => (
-                    <tr key={`${event.reference}-${event.occurred_at}-${index}`}><td className="py-3 text-slate-400">{when(event.occurred_at)}</td><td className="py-3 text-slate-300">{accountNames[event.account]}</td><td className="py-3"><p className="font-medium text-white">{event.title}</p><p className="text-xs capitalize text-slate-500">{event.type.replaceAll("_", " ")}</p></td><td className="py-3 text-slate-400">{event.reference || "-"}</td><td className={`py-3 text-right font-semibold ${event.direction === "in" ? "text-emerald-300" : "text-slate-100"}`}>{event.direction === "in" ? "+" : event.direction === "out" ? "-" : ""}{kes(event.amount)}</td><td className="py-3 text-right">{event.source_id ? <Button size="icon" variant="ghost" onClick={() => openMapping(event)} title="Change account" aria-label={`Change account for ${event.title}`} className="text-slate-400 hover:text-white"><PencilLine className="h-4 w-4" /></Button> : "-"}</td></tr>
-                  ))}
+                  {movementRows.length === 0 ? <tr><td colSpan={6} className="py-6 text-center text-sm text-slate-500">No money movement in this period.</td></tr> : null}
+                  {movementRows.map((event, index) => {
+                    const isTransfer = event.type === "transfer"
+                    const combinedTransfer = isTransfer && view === "combined"
+                    const sign = combinedTransfer ? "" : event.direction === "in" ? "+" : event.direction === "out" ? "-" : ""
+                    const title = combinedTransfer && event.from_account && event.to_account
+                      ? `Transfer ${accountNames[event.from_account]} → ${accountNames[event.to_account]}`
+                      : event.title
+                    return (
+                    <tr key={`${event.reference}-${event.occurred_at}-${event.direction}-${index}`}><td className="py-3 text-slate-400">{when(event.occurred_at)}</td><td className="py-3 text-slate-300">{accountNames[event.account]}</td><td className="py-3"><p className="font-medium text-white">{title}</p><p className="text-xs text-slate-500">{event.note ? event.note : <span className="capitalize">{event.type.replaceAll("_", " ")}</span>}</p></td><td className="py-3 text-slate-400">{event.reference || "-"}</td><td className={`py-3 text-right font-semibold ${sign === "+" ? "text-emerald-300" : "text-slate-100"}`}>{sign}{kes(event.amount)}</td><td className="py-3 text-right">{event.source_id ? <Button size="icon" variant="ghost" onClick={() => openMapping(event)} title="Change account" aria-label={`Change account for ${event.title}`} className="text-slate-400 hover:text-white"><PencilLine className="h-4 w-4" /></Button> : "-"}</td></tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -362,7 +382,7 @@ function CashAccount({ ledger, position, onUpdate }: { ledger: PlatformExpenditu
     <Card className="border-slate-800 bg-slate-900">
       <CardHeader className="flex-row items-start justify-between gap-3"><div><CardTitle className="text-white">{accountNames[ledger]}</CardTitle><p className="mt-1 text-xs text-slate-500">{ledger === "primary" ? "Original business account" : "New business account"}</p></div><Badge variant="outline" className={position?.snapshot ? "border-emerald-500/30 text-emerald-300" : "border-amber-500/30 text-amber-300"}>{position?.snapshot ? "Tracking active" : "Balance needed"}</Badge></CardHeader>
       <CardContent className="space-y-5">
-        <div><p className="text-xs text-slate-500">Available balance</p><p className="mt-1 text-3xl font-bold text-white">{isEstimate ? "Approx. " : ""}{kes(position?.estimated_balance)}</p>{position?.snapshot ? <p className="mt-2 text-xs leading-5 text-slate-500">Includes the latest recorded receipts, costs and transfers.</p> : null}</div>
+        <div><p className="text-xs text-slate-500">Available balance</p><p className="mt-1 text-3xl font-bold text-white">{isEstimate ? "Approx. " : ""}{kes(position?.estimated_balance)}</p>{position?.snapshot ? <p className="mt-2 text-xs leading-5 text-slate-500">Saved balance of {kes(position.snapshot.balance)} on {when(position.snapshot.balance_at)}, plus everything recorded since.</p> : null}{position?.snapshot && Number(position.estimated_balance) < 0 ? <p role="status" className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-100">Below zero, which a bank account can&apos;t be. Income paid into this account may be counted under the other one (use Map on the movement list), or the saved balance is out of date. Update the balance from the bank statement.</p> : null}</div>
         {position?.movements_after_snapshot ? <div className="grid grid-cols-2 gap-3 border-y border-slate-800 py-4 text-sm"><div><p className="text-xs text-slate-500">Income added</p><p className="mt-1 text-emerald-300">+{kes(position.movements_after_snapshot.receipts)}</p></div><div><p className="text-xs text-slate-500">Costs paid</p><p className="mt-1 text-slate-200">-{kes(position.movements_after_snapshot.outflows)}</p></div><div><p className="text-xs text-slate-500">Transfers in</p><p className="mt-1 text-slate-200">+{kes(position.movements_after_snapshot.transfer_in)}</p></div><div><p className="text-xs text-slate-500">Transfers out</p><p className="mt-1 text-slate-200">-{kes(position.movements_after_snapshot.transfer_out)}</p></div></div> : <p className="text-sm leading-6 text-slate-400">Update the account balance to begin live tracking.</p>}
         <div className="flex flex-wrap gap-2"><Button onClick={onUpdate} className="bg-violet-600 hover:bg-violet-500"><Scale className="mr-2 h-4 w-4" />Update balance</Button><Button asChild variant="outline" className="border-slate-700 bg-slate-950 text-slate-200"><Link href={expenditureRoute}><ArrowLeftRight className="mr-2 h-4 w-4" />Open ledger</Link></Button></div>
       </CardContent>

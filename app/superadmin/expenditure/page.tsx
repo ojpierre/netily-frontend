@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import {
+  ArrowLeftRight,
   BarChart3,
   Calculator,
   Download,
@@ -36,6 +37,7 @@ import {
   type PlatformExpenditureLedger,
   type PlatformExpenditureSummary,
   type FinancialCashPosition,
+  type LedgerTransfer,
 } from "@/lib/superadmin-api"
 
 const categories: Array<{ value: PlatformExpenditureCategory; label: string }> = [
@@ -146,6 +148,7 @@ export function SuperadminExpenditurePage({ ledger = "primary" }: { ledger?: Pla
   const [entries, setEntries] = useState<PlatformExpenditure[]>([])
   const [summary, setSummary] = useState<PlatformExpenditureSummary>({ ...emptySummary, ledger })
   const [cashPosition, setCashPosition] = useState<FinancialCashPosition | null>(null)
+  const [transfers, setTransfers] = useState<LedgerTransfer[]>([])
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -183,6 +186,7 @@ export function SuperadminExpenditurePage({ ledger = "primary" }: { ledger?: Pla
       ])
       setEntries(data.results)
       setSummary(data.summary)
+      setTransfers(data.transfers ?? [])
       setCashPosition(report.cash_positions[ledger])
       setTotal(data.count)
       setLastUpdated(new Date())
@@ -324,7 +328,12 @@ export function SuperadminExpenditurePage({ ledger = "primary" }: { ledger?: Pla
               </Badge>
             </div>
             <p className="mt-2 text-3xl font-bold text-white">{cashPosition?.snapshot?.kind === "estimate" ? "Approx. " : ""}{cashPosition?.estimated_balance === null || cashPosition?.estimated_balance === undefined ? "Unavailable" : kes(cashPosition.estimated_balance)}</p>
-            {cashPosition?.snapshot ? <p className="mt-2 text-xs text-slate-500">Includes the latest recorded receipts, costs and transfers.</p> : <p className="mt-2 text-xs text-amber-200/80">Update the account balance from Financial Reports to begin live tracking.</p>}
+            {cashPosition?.snapshot ? <p className="mt-2 text-xs text-slate-500">Saved balance of {kes(cashPosition.snapshot.balance)} on {dateLabel(cashPosition.snapshot.balance_at)}, plus everything recorded since.</p> : <p className="mt-2 text-xs text-amber-200/80">Update the account balance from Financial Reports to begin live tracking.</p>}
+            {cashPosition?.snapshot && Number(cashPosition.estimated_balance) < 0 ? (
+              <p role="status" className="mt-2 max-w-md rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-100">
+                Below zero, which a bank account can&apos;t be. Income paid into this account may be counted under the other one, or the saved balance is out of date. Check Financial Reports and update the balance from the bank statement.
+              </p>
+            ) : null}
           </div>
           <div className="grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-4">
             <div><p className="text-xs text-slate-500">Owner draws</p><p className="mt-1 text-slate-100">{kes(summary.owner_draw_total)}</p></div>
@@ -527,6 +536,39 @@ export function SuperadminExpenditurePage({ ledger = "primary" }: { ledger?: Pla
           </CardContent>
         </Card>
       </div>
+
+      <Card className="border-slate-800 bg-slate-900">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-white"><ArrowLeftRight className="h-4 w-4 text-slate-400" aria-hidden />Transfers</CardTitle>
+          <p className="text-xs text-slate-500">Money moved between Account 1 and Account 2{filters.start || filters.end ? " in this period" : ""}, from this account&apos;s side.</p>
+        </CardHeader>
+        <CardContent>
+          {transfers.length === 0 ? (
+            <p className="py-4 text-sm text-slate-500">No transfers recorded{filters.start || filters.end ? " in this period" : ""}.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead className="border-b border-slate-800 text-xs uppercase text-slate-500">
+                  <tr><th className="pb-3">Date</th><th className="pb-3">Movement</th><th className="pb-3">Reference</th><th className="pb-3 text-right">Amount</th></tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800">
+                  {transfers.map((t) => (
+                    <tr key={t.id}>
+                      <td className="py-3 text-slate-400">{dateLabel(t.effective_at)}</td>
+                      <td className="py-3">
+                        <p className="font-medium text-white">{t.direction === "out" ? `To ${t.counter_account_label}` : `From ${t.counter_account_label}`}</p>
+                        {t.notes ? <p className="text-xs text-slate-500">{t.notes}</p> : null}
+                      </td>
+                      <td className="py-3 text-slate-400">{t.reference}</td>
+                      <td className={`py-3 text-right font-semibold tabular-nums ${t.direction === "in" ? "text-emerald-300" : "text-slate-100"}`}>{t.direction === "in" ? "+" : "-"}{kes(t.amount)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

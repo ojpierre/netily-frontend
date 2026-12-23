@@ -170,6 +170,18 @@ export default function SuperAdminDashboardPage() {
   const shownHealth = showAllHealth ? filtered : filtered.slice(0, HEALTH_PREVIEW)
 
   const platformThisMonth = summary?.platform_this_month ?? null
+  // Netily revenue = subscription payments + SMS top-ups, by local month.
+  const SUBS_COLOR = "#8b5cf6"
+  const SMS_COLOR = "#2dd4bf"
+  const monthTotal = (t?: RevenueTrendItem) => (t ? Number(t.total ?? Number(t.revenue || 0) + Number(t.sms || 0)) : 0)
+  const hasSms = trend.some((t) => Number(t.sms || 0) > 0)
+  // The current month is still running, so the average uses completed months only.
+  const completedMonths = trend.slice(0, -1)
+  const completedAverage = completedMonths.length
+    ? completedMonths.reduce((s, t) => s + monthTotal(t), 0) / completedMonths.length
+    : 0
+  const trendPayments = trend.reduce((s, t) => s + (t.count || 0), 0)
+  const trendTopups = trend.reduce((s, t) => s + (t.sms_count || 0), 0)
   const paying = counts.active
   const today = new Date().toLocaleDateString("en-KE", { weekday: "long", day: "numeric", month: "long" })
 
@@ -227,13 +239,17 @@ export default function SuperAdminDashboardPage() {
           value={platformThisMonth == null ? "—" : money(platformThisMonth)}
           icon={CreditCard}
           foot={
-            summary?.platform_last_month != null ? (
+            summary?.platform_subscriptions_this_month != null ? (
+              <span>
+                {money(summary.platform_subscriptions_this_month)} subscriptions · {money(summary.platform_sms_this_month ?? 0)} SMS
+              </span>
+            ) : summary?.platform_last_month != null ? (
               <>
                 <Delta v={summary.platform_pct_change ?? null} />
                 <span>vs {money(summary.platform_last_month)} last month</span>
               </>
             ) : (
-              "Subscription payments"
+              "Subscriptions and SMS top-ups"
             )
           }
         />
@@ -320,33 +336,42 @@ export default function SuperAdminDashboardPage() {
           className="xl:col-span-3"
           title="Netily revenue"
           icon={BarChart3}
-          description="Subscription payments over the last 6 months, by the date they were paid"
+          description="Subscriptions and SMS top-ups over the last 6 months, by the month they were paid"
           action={
             <Link href="/superadmin/financial-reports" className={cx("inline-flex items-center gap-1 rounded-md text-xs font-medium text-violet-300 hover:text-violet-200", focusRing)}>
               Financial reports <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
             </Link>
           }
         >
-          {trend.some((t) => Number(t.revenue) > 0) ? (
+          {trend.some((t) => monthTotal(t) > 0) ? (
             <>
               <RevenueChart
                 labels={trend.map((t) => monthLabel(t.month))}
-                series={[{ key: "revenue", label: "Revenue", color: "var(--chart-1, #8b5cf6)", values: trend.map((t) => Number(t.revenue || 0)) }]}
+                stacked={hasSms}
+                series={[
+                  { key: "subscriptions", label: "Subscriptions", color: SUBS_COLOR, values: trend.map((t) => Number(t.revenue || 0)) },
+                  ...(hasSms ? [{ key: "sms", label: "SMS top-ups", color: SMS_COLOR, values: trend.map((t) => Number(t.sms || 0)) }] : []),
+                ]}
                 format={(v) => money(v)}
-                caption="Netily subscription revenue by month"
+                caption="Netily revenue by month: subscriptions and SMS top-ups"
                 height={200}
               />
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <ChartLegend items={[{ label: "Revenue", color: "var(--chart-1, #8b5cf6)" }]} />
+                <ChartLegend
+                  items={[
+                    { label: "Subscriptions", color: SUBS_COLOR },
+                    ...(hasSms ? [{ label: "SMS top-ups", color: SMS_COLOR }] : []),
+                  ]}
+                />
                 <span className="text-xs text-slate-400">
-                  {num(trend.reduce((s, t) => s + (t.count || 0), 0))} payments · {money(trend.reduce((s, t) => s + Number(t.revenue || 0), 0))} in 6 months
+                  {num(trendPayments)} payments{hasSms ? ` · ${num(trendTopups)} top-ups` : ""} · {money(trend.reduce((s, t) => s + monthTotal(t), 0))} in 6 months
                 </span>
               </div>
               <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-slate-800 pt-4">
                 {[
-                  ["This month", Number(trend[trend.length - 1]?.revenue || 0)],
-                  ["Last month", Number(trend[trend.length - 2]?.revenue || 0)],
-                  ["6-month average", trend.reduce((s, t) => s + Number(t.revenue || 0), 0) / Math.max(trend.length, 1)],
+                  ["This month so far", monthTotal(trend[trend.length - 1])],
+                  ["Last month", monthTotal(trend[trend.length - 2])],
+                  [`${completedMonths.length}-month average`, completedAverage],
                 ].map(([k, v]) => (
                   <div key={String(k)} className="min-w-0">
                     <dt className={eyebrow}>{k}</dt>
@@ -357,7 +382,7 @@ export default function SuperAdminDashboardPage() {
             </>
           ) : (
             <EmptyState icon={BarChart3} title="No revenue yet">
-              Subscription payments will appear here by month.
+              Subscription payments and SMS top-ups will appear here by month.
             </EmptyState>
           )}
         </Panel>
@@ -461,7 +486,7 @@ export default function SuperAdminDashboardPage() {
         <Panel
           title="Recent payments"
           icon={CreditCard}
-          description={summary?.platform_total != null ? `${money(summary.platform_total)} all-time subscription revenue` : "Latest subscription payments"}
+          description={summary?.platform_total != null ? `${money(summary.platform_subscriptions_total ?? summary.platform_total)} all-time subscription revenue` : "Latest subscription payments"}
           action={<ViewAll href="/superadmin/subscription-payments" />}
           bodyClassName="px-2 pb-2 pt-3"
         >

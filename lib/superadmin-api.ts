@@ -539,7 +539,19 @@ export interface PlatformExpenditureSummary {
   calculated_position: string
 }
 
+export interface LedgerTransfer {
+  id: string
+  direction: "in" | "out"
+  counter_account: PlatformExpenditureLedger
+  counter_account_label: string
+  amount: string
+  reference: string
+  notes: string
+  effective_at: string
+}
+
 export interface PlatformExpenditureResponse extends PaginatedResponse<PlatformExpenditure> {
+  transfers?: LedgerTransfer[]
   summary: PlatformExpenditureSummary
 }
 
@@ -610,9 +622,13 @@ export interface PlatformFinancialReport {
     type: string
     account: PlatformExpenditureLedger
     to_account?: PlatformExpenditureLedger
+    from_account?: PlatformExpenditureLedger
+    /** For transfers: the other account of this leg. */
+    counter_account?: PlatformExpenditureLedger
     direction: string
     amount: string
     title: string
+    note?: string
     reference: string
     occurred_at: string
     allocation: string
@@ -643,6 +659,12 @@ export interface PaymentSummary {
   platform_this_month?: number
   platform_last_month?: number
   platform_pct_change?: number | null
+  platform_subscriptions_total?: number
+  platform_subscriptions_this_month?: number
+  platform_subscriptions_last_month?: number
+  platform_sms_total?: number
+  platform_sms_this_month?: number
+  platform_sms_last_month?: number
   currency: string
 }
 
@@ -820,8 +842,14 @@ export interface NetilyPlan {
 // Analytics
 export interface RevenueTrendItem {
   month: string
+  /** Subscription payments only. */
   revenue: number
   count: number
+  /** Completed SMS top-ups (Netily revenue too). */
+  sms?: number
+  sms_count?: number
+  /** revenue + sms */
+  total?: number
 }
 
 export interface TenantGrowthItem {
