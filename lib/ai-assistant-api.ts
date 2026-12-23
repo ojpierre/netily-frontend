@@ -75,6 +75,12 @@ export interface AiInsight {
   facts?: Record<string, unknown>
   action?: { label: string; href: string } | null
   created_at: string
+  /** payment_failures: failed payments grouped by cause (cancelled, timeout, wrong_pin, other). */
+  breakdown?: { key: string; label: string; count: number }[]
+  /** Extra detail for the "other" group, e.g. "Other: insufficient funds 2". */
+  breakdown_note?: string
+  /** One plain-language next step for the biggest cause. */
+  tip?: string
 }
 
 export type AiErrorCode =

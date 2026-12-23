@@ -4,6 +4,8 @@ import { useState } from "react"
 import Link from "next/link"
 import { Headphones, MessageCircle, Send, X } from "lucide-react"
 import { toast } from "sonner"
+import { whatsappLink } from "@/shop-ui/lib/shop-helpers"
+import { useShopSettings } from "@/shop-ui/lib/use-shop-settings"
 
 const quickReplies = [
   "I need help choosing a router",
@@ -15,13 +17,15 @@ const quickReplies = [
 export function ShopSupportChat() {
   const [open, setOpen] = useState(false)
   const [message, setMessage] = useState("")
+  // The number a superadmin sets in shop settings, not a hard-coded one.
+  const settings = useShopSettings()
 
   function handleSend() {
     if (!message.trim()) {
       toast.error("Type a short message first")
       return
     }
-    window.open(`https://wa.me/254100034307?text=${encodeURIComponent(message.trim())}`, "_blank", "noopener,noreferrer")
+    window.open(whatsappLink(settings?.whatsapp_number, message.trim()), "_blank", "noopener,noreferrer")
     setMessage("")
   }
 
@@ -87,7 +91,7 @@ export function ShopSupportChat() {
 
       <button
         onClick={() => setOpen((value) => !value)}
-        className="flex min-h-14 items-center gap-3 rounded-full bg-[#0b42d8] px-5 text-sm font-semibold text-whiteshadow-xl transition hover:bg-[#0736b8]"
+        className="flex min-h-14 items-center gap-3 rounded-full bg-[#0b42d8] px-5 text-sm font-semibold text-white shadow-xl transition hover:bg-[#0736b8]"
         aria-label="Open shop support"
       >
         <MessageCircle className="h-5 w-5" />
