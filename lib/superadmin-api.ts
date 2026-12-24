@@ -617,7 +617,8 @@ export interface PlatformFinancialReport {
     next_three_months_profit: string
     horizons: Array<{ months: number; receipts: string; expenses: string; profit: string }>
   }
-  expense_categories: Array<{ category: string; total: string }>
+  expense_categories: Array<{ category: string; total: string; count?: number }>
+  expense_categories_by_account?: Record<PlatformExpenditureLedger, Array<{ category: string; total: string; count?: number }>>
   recent_events: Array<{
     type: string
     account: PlatformExpenditureLedger

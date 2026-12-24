@@ -51,3 +51,35 @@ The weakest live listing in December 2026 is `mikrotik-ccr2004-16g-2s`, which ha
 - **Search Console.** Resubmit `sitemap-index.xml`. Then use URL Inspection on one category page and one product page to request indexing.
 - **Returns policy.** If you can commit to a return window (for example 7 days, unopened), add it to the policy. Google then shows return information on product results.
 - **Cloudflare AI bots.** The Cloudflare-managed robots.txt blocks AI *training* crawlers (GPTBot, ClaudeBot, Google-Extended). It doesn't block the crawlers that fetch pages to answer questions (OAI-SearchBot, ChatGPT-User, PerplexityBot), so the shop can still appear in AI answers. Leave it unless you also want to be used for training.
+
+## Roadmap
+
+Status as of 24 Dec 2026. The live shop already has the on-page basics: a title, description, canonical and social image on every product, category and brand page; Product, Offer, Breadcrumb and FAQ schema; a sitemap with all 55 products, 8 categories and 11 brands; the Merchant feed; and `llms.txt`.
+
+### Phase 1: basics in the code (done)
+
+- Store schema on `/shop` carries the logo, and a sales contact taken from the shop settings (support phone, or the WhatsApp number when no phone is set) with English and Swahili as languages. AI assistants use this to answer "how do I contact Internetily?".
+- Products with a real brand carry a `model` (for example "RB5009UG+S+IN"), which helps match "MikroTik RB5009 price Kenya" searches.
+- `/shop/how-to-order` has its own canonical URL, social preview, and HowTo and breadcrumb schema built from the same four steps the page shows.
+
+### Phase 2: Google and Bing accounts (next, owner's task)
+
+1. **Search Console.** Verify `netily.co.ke` as a domain property through a DNS TXT record in Cloudflare. Submit `https://netily.co.ke/sitemap-index.xml`. Request indexing for `/shop`, one category page and one product page.
+2. **Merchant Center.** Link it to Search Console and add the feed `https://netily.co.ke/shop/merchant-feed.xml` as a daily fetch. Set shipping (Kenya, fee or "confirmed at dispatch") and returns in the account. Products then appear free in the Shopping tab.
+3. **Google Business Profile.** Create one for Internetily, using the same name, phone and website as the store schema. It drives "near me" searches and the map pack.
+4. **Bing Webmaster Tools.** Import the site from Search Console in one click. Bing also feeds ChatGPT search and Copilot answers.
+
+### Phase 3: content and trust (after the accounts, 2 to 6 weeks)
+
+- **Fill the weakest listings first.** Search readiness in the product editor lists what's missing. 41 of 55 products have fewer than 3 specifications.
+- **Returns policy.** Commit to a return window (for example 7 days, unopened). The code then adds `hasMerchantReturnPolicy` to every offer. Google currently flags its absence on merchant listings.
+- **Shipping facts.** Set a delivery fee or a free-delivery threshold in shop settings, so `shippingDetails` can be published. Nothing is assumed until then.
+- **Real reviews.** Collect reviews after delivery, through Google Business Profile first. Only real, shown-on-page reviews may ever go into schema.
+- **Buying guides that answer one question each**, for example "Which MikroTik router for 50 PPPoE users?" or "OLT vs switch for a small fibre ISP". These are what AI assistants quote. Link each guide to the matching category page.
+
+### Phase 4: measure and tune (monthly)
+
+- In Search Console, watch the queries where the shop ranks 5 to 15. Improve those pages' summaries and FAQs first.
+- In Merchant Center, fix disapproved items (usually images or missing brand).
+- Check AI answers by asking ChatGPT, Perplexity and Gemini "where to buy <product> in Kenya". Note whether Internetily is cited and which page is linked.
+- Leave the Cloudflare AI-crawler setting as it is (it blocks training crawlers and allows answer crawlers), unless that policy changes.

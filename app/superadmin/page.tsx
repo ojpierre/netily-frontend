@@ -1,9 +1,9 @@
 "use client"
 
 // Superadmin home. Read top to bottom it answers, in order:
-//   1. How is the business doing?        (four headline numbers)
-//   2. What needs me today?              (overdue and due-soon tenants, money at stake)
-//   3. Is revenue growing?               (6-month platform revenue chart)
+//   1. What is coming up?                (renewals this week, trials ending, tenants, users)
+//   2. What needs me today?              (overdue and due-soon tenants)
+//   3. What is due after that?           (renewal calendar for the next 14 days)
 //   4. Where does every tenant stand?    (filterable subscription health)
 //   5. What just happened?               (payments, leads, activity)
 import React, { useCallback, useEffect, useMemo, useState } from "react"
@@ -12,14 +12,14 @@ import {
   Activity,
   AlertTriangle,
   ArrowUpRight,
-  BarChart3,
   Building2,
+  CalendarClock,
   CheckCircle2,
   CreditCard,
   Gauge,
   Mail,
+  Hourglass,
   RefreshCw,
-  TrendingUp,
   UserPlus,
   Users,
 } from "lucide-react"
@@ -30,14 +30,11 @@ import {
   type DashboardKPI,
   type LeadItem,
   type LeadStats,
-  type PaymentSummary,
-  type RevenueTrendItem,
   type SubscriptionPayment,
   type TenantSubscriptionHealth,
 } from "@/lib/superadmin-api"
 import {
   Bone,
-  Delta,
   EmptyState,
   Panel,
   Pill,
@@ -53,7 +50,6 @@ import {
   statusTone,
   titleCase,
 } from "./components/kit"
-import { ChartLegend, RevenueChart } from "./components/revenue-chart"
 
 type HealthFilter = "all" | "active" | "trial" | "overdue" | "inactive"
 
@@ -87,17 +83,14 @@ function urgency(t: TenantSubscriptionHealth) {
   return t.days_left
 }
 
-const monthLabel = (key: string) => {
-  const [y, m] = key.split("-").map(Number)
-  return new Date(y, (m || 1) - 1, 1).toLocaleDateString("en-KE", { month: "short" })
-}
+const UPCOMING_DAYS = 14
+const isDueWithin = (t: TenantSubscriptionHealth, days: number) =>
+  ["active", "trial"].includes(t.status) && t.days_left !== null && t.days_left !== undefined && t.days_left >= 0 && t.days_left <= days
 
 export default function SuperAdminDashboardPage() {
   const [kpi, setKpi] = useState<DashboardKPI | null>(null)
   const [activity, setActivity] = useState<ActivityItem[]>([])
-  const [summary, setSummary] = useState<PaymentSummary | null>(null)
   const [payments, setPayments] = useState<SubscriptionPayment[]>([])
-  const [trend, setTrend] = useState<RevenueTrendItem[]>([])
   const [leads, setLeads] = useState<LeadItem[]>([])
   const [leadStats, setLeadStats] = useState<LeadStats | null>(null)
   const [filter, setFilter] = useState<HealthFilter>("all")
@@ -111,21 +104,17 @@ export default function SuperAdminDashboardPage() {
     if (initial) setLoading(true)
     else setRefreshing(true)
     setError("")
-    const [dash, act, paySum, pays, rev, leadList, leadSt] = await Promise.allSettled([
+    const [dash, act, pays, leadList, leadSt] = await Promise.allSettled([
       superadminApi.getDashboard(),
       superadminApi.getActivity(10),
-      superadminApi.getPaymentSummary(),
       superadminApi.getPayments({ page_size: "6", ordering: "-created_at", source: "platform" }),
-      superadminApi.getRevenueTrend(6),
       superadminApi.getLeads({ page_size: "5" }),
       superadminApi.getLeadStats(),
     ])
     if (dash.status === "fulfilled") setKpi(dash.value)
     else setError("Platform totals could not be loaded. The other sections are still up to date.")
     setActivity(act.status === "fulfilled" ? act.value : [])
-    setSummary(paySum.status === "fulfilled" ? paySum.value : null)
     setPayments(pays.status === "fulfilled" ? ((pays.value as { results?: SubscriptionPayment[] }).results ?? []) : [])
-    setTrend(rev.status === "fulfilled" ? (rev.value as RevenueTrendItem[]) : [])
     setLeads(leadList.status === "fulfilled" ? ((leadList.value as { results?: LeadItem[] }).results ?? []) : [])
     setLeadStats(leadSt.status === "fulfilled" ? (leadSt.value as LeadStats) : null)
     setLoadedAt(new Date())
@@ -156,7 +145,6 @@ export default function SuperAdminDashboardPage() {
     )
     return rows.sort((a, b) => Number(b.mrr || 0) - Number(a.mrr || 0) || urgency(a) - urgency(b))
   }, [health])
-  const atRisk = attention.reduce((s, t) => s + Number(t.mrr || 0), 0)
 
   const filtered = useMemo(() => {
     const rows = health.filter((t) => {
@@ -169,19 +157,19 @@ export default function SuperAdminDashboardPage() {
   }, [health, filter])
   const shownHealth = showAllHealth ? filtered : filtered.slice(0, HEALTH_PREVIEW)
 
-  const platformThisMonth = summary?.platform_this_month ?? null
-  // Netily revenue = subscription payments + SMS top-ups, by local month.
-  const SUBS_COLOR = "#8b5cf6"
-  const SMS_COLOR = "#2dd4bf"
-  const monthTotal = (t?: RevenueTrendItem) => (t ? Number(t.total ?? Number(t.revenue || 0) + Number(t.sms || 0)) : 0)
-  const hasSms = trend.some((t) => Number(t.sms || 0) > 0)
-  // The current month is still running, so the average uses completed months only.
-  const completedMonths = trend.slice(0, -1)
-  const completedAverage = completedMonths.length
-    ? completedMonths.reduce((s, t) => s + monthTotal(t), 0) / completedMonths.length
-    : 0
-  const trendPayments = trend.reduce((s, t) => s + (t.count || 0), 0)
-  const trendTopups = trend.reduce((s, t) => s + (t.sms_count || 0), 0)
+  // Renewals and trial ends, soonest first. Counts and dates only, no money.
+  const dueThisWeek = useMemo(
+    () => health.filter((t) => t.status === "active" && isDueWithin(t, 7)).sort((a, b) => (a.days_left ?? 0) - (b.days_left ?? 0)),
+    [health],
+  )
+  const trialsEnding = useMemo(
+    () => health.filter((t) => t.status === "trial" && isDueWithin(t, 3)).sort((a, b) => (a.days_left ?? 0) - (b.days_left ?? 0)),
+    [health],
+  )
+  const upcoming = useMemo(
+    () => health.filter((t) => isDueWithin(t, UPCOMING_DAYS)).sort((a, b) => (a.days_left ?? 0) - (b.days_left ?? 0)),
+    [health],
+  )
   const paying = counts.active
   const today = new Date().toLocaleDateString("en-KE", { weekday: "long", day: "numeric", month: "long" })
 
@@ -229,27 +217,30 @@ export default function SuperAdminDashboardPage() {
       <section aria-label="Key figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
           featured
-          label="Monthly recurring revenue"
-          value={money(Number(kpi?.mrr ?? 0))}
-          icon={TrendingUp}
-          foot={<>From {num(paying)} paying tenant{paying === 1 ? "" : "s"}</>}
+          label="Renewals due in 7 days"
+          value={num(dueThisWeek.length)}
+          icon={CalendarClock}
+          onClick={() => setFilter("active")}
+          title="Show active tenants in Subscription health"
+          foot={
+            dueThisWeek[0] ? (
+              <span className="truncate">Next: {dueThisWeek[0].company_name} · {billingText(dueThisWeek[0])}</span>
+            ) : (
+              "No renewals this week"
+            )
+          }
         />
         <StatTile
-          label="Netily revenue this month"
-          value={platformThisMonth == null ? "—" : money(platformThisMonth)}
-          icon={CreditCard}
+          label="Trials ending in 3 days"
+          value={num(trialsEnding.length)}
+          icon={Hourglass}
+          onClick={() => setFilter("trial")}
+          title="Show trial tenants in Subscription health"
           foot={
-            summary?.platform_subscriptions_this_month != null ? (
-              <span>
-                {money(summary.platform_subscriptions_this_month)} subscriptions · {money(summary.platform_sms_this_month ?? 0)} SMS
-              </span>
-            ) : summary?.platform_last_month != null ? (
-              <>
-                <Delta v={summary.platform_pct_change ?? null} />
-                <span>vs {money(summary.platform_last_month)} last month</span>
-              </>
+            trialsEnding[0] ? (
+              <span className="truncate">Next: {trialsEnding[0].company_name} · {billingText(trialsEnding[0])}</span>
             ) : (
-              "Subscriptions and SMS top-ups"
+              <>{num(counts.trial)} on trial in total</>
             )
           }
         />
@@ -274,7 +265,7 @@ export default function SuperAdminDashboardPage() {
         />
       </section>
 
-      {/* 2 + 3. Needs attention and revenue */}
+      {/* 2 + 3. Needs attention and the renewal calendar */}
       <div className="grid gap-6 xl:grid-cols-5">
         <Panel
           className="xl:col-span-2"
@@ -282,7 +273,7 @@ export default function SuperAdminDashboardPage() {
           icon={AlertTriangle}
           description={
             attention.length
-              ? `${attention.length} tenant${attention.length === 1 ? "" : "s"} overdue or due within 3 days · ${money(atRisk)} MRR at stake`
+              ? `${attention.length} tenant${attention.length === 1 ? "" : "s"} overdue or due within 3 days`
               : "Overdue tenants and renewals due within 3 days"
           }
           bodyClassName="px-2 pb-2 pt-3"
@@ -334,56 +325,39 @@ export default function SuperAdminDashboardPage() {
 
         <Panel
           className="xl:col-span-3"
-          title="Netily revenue"
-          icon={BarChart3}
-          description="Subscriptions and SMS top-ups over the last 6 months, by the month they were paid"
-          action={
-            <Link href="/superadmin/financial-reports" className={cx("inline-flex items-center gap-1 rounded-md text-xs font-medium text-violet-300 hover:text-violet-200", focusRing)}>
-              Financial reports <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-            </Link>
-          }
+          title="Coming up"
+          icon={CalendarClock}
+          description={`Renewals and trial ends in the next ${UPCOMING_DAYS} days, soonest first`}
+          bodyClassName="px-2 pb-2 pt-3"
         >
-          {trend.some((t) => monthTotal(t) > 0) ? (
-            <>
-              <RevenueChart
-                labels={trend.map((t) => monthLabel(t.month))}
-                stacked={hasSms}
-                series={[
-                  { key: "subscriptions", label: "Subscriptions", color: SUBS_COLOR, values: trend.map((t) => Number(t.revenue || 0)) },
-                  ...(hasSms ? [{ key: "sms", label: "SMS top-ups", color: SMS_COLOR, values: trend.map((t) => Number(t.sms || 0)) }] : []),
-                ]}
-                format={(v) => money(v)}
-                caption="Netily revenue by month: subscriptions and SMS top-ups"
-                height={200}
-              />
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <ChartLegend
-                  items={[
-                    { label: "Subscriptions", color: SUBS_COLOR },
-                    ...(hasSms ? [{ label: "SMS top-ups", color: SMS_COLOR }] : []),
-                  ]}
-                />
-                <span className="text-xs text-slate-400">
-                  {num(trendPayments)} payments{hasSms ? ` · ${num(trendTopups)} top-ups` : ""} · {money(trend.reduce((s, t) => s + monthTotal(t), 0))} in 6 months
-                </span>
-              </div>
-              <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-slate-800 pt-4">
-                {[
-                  ["This month so far", monthTotal(trend[trend.length - 1])],
-                  ["Last month", monthTotal(trend[trend.length - 2])],
-                  [`${completedMonths.length}-month average`, completedAverage],
-                ].map(([k, v]) => (
-                  <div key={String(k)} className="min-w-0">
-                    <dt className={eyebrow}>{k}</dt>
-                    <dd className="mt-1 truncate text-base font-semibold tabular-nums text-white">{money(Number(v))}</dd>
-                  </div>
-                ))}
-              </dl>
-            </>
+          {upcoming.length ? (
+            <ul className="divide-y divide-slate-800/80">
+              {upcoming.slice(0, 8).map((t) => (
+                <li key={t.id}>
+                  <Link
+                    href={`/superadmin/tenants/${t.id}`}
+                    className={cx("flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-slate-800/50", focusRing)}
+                  >
+                    <span className="w-14 shrink-0 text-xs tabular-nums text-slate-400">{t.subscription_expiry ? fdate(t.subscription_expiry, { day: "numeric", month: "short" }) : "—"}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-slate-100">{t.company_name}</span>
+                      <span className="block truncate text-xs text-slate-500">{t.subscription_plan || "No plan"}</span>
+                    </span>
+                    <Pill tone={statusTone(t.status)}>{t.status === "trial" ? "Trial ends" : "Renews"}</Pill>
+                    <span className="w-16 shrink-0 text-right text-xs tabular-nums text-slate-300">{billingText(t)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <EmptyState icon={BarChart3} title="No revenue yet">
-              Subscription payments and SMS top-ups will appear here by month.
+            <EmptyState icon={CheckCircle2} title="Nothing due soon">
+              No renewals or trial ends in the next {UPCOMING_DAYS} days.
             </EmptyState>
+          )}
+          {upcoming.length > 8 && (
+            <p className="px-3 pt-2 text-xs text-slate-500">
+              +{upcoming.length - 8} more · see Subscription health below
+            </p>
           )}
         </Panel>
       </div>
@@ -486,7 +460,7 @@ export default function SuperAdminDashboardPage() {
         <Panel
           title="Recent payments"
           icon={CreditCard}
-          description={summary?.platform_total != null ? `${money(summary.platform_subscriptions_total ?? summary.platform_total)} all-time subscription revenue` : "Latest subscription payments"}
+          description="Latest subscription payments"
           action={<ViewAll href="/superadmin/subscription-payments" />}
           bodyClassName="px-2 pb-2 pt-3"
         >

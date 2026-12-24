@@ -250,6 +250,7 @@ export function productJsonLd(p: Product, crumbs: Crumb[], faqs: QA[], settings:
         name: p.name,
         url,
         sku: p.id,
+        ...(isRealBrand(p.brand) ? { model: shortModel(p.name, p.brand) } : {}),
         description: p.longDescription || p.summary || p.description || p.name,
         category: p.category,
         ...(images.length ? { image: images } : {}),
@@ -381,6 +382,50 @@ export function collectionJsonLd(opts: { path: string; name: string; description
 
 // ── Shop home ───────────────────────────────────────────────────────────────
 
+/** Sales contact for the store schema; the WhatsApp line counts when no phone is set. */
+function storeContact(settings: PublicShopSettings | null) {
+  const telephone = settings?.support_phone || telephoneFromWhatsapp(settings?.whatsapp_number)
+  const email = settings?.support_email
+  if (!telephone && !email) return null
+  return {
+    "@type": "ContactPoint",
+    contactType: "sales",
+    areaServed: "KE",
+    availableLanguage: ["en", "sw"],
+    ...(email ? { email } : {}),
+    ...(telephone ? { telephone } : {}),
+  }
+}
+
+function telephoneFromWhatsapp(value?: string) {
+  const digits = (value || "").replace(/\D/g, "")
+  return digits.length >= 9 ? `+${digits}` : ""
+}
+
+/** Ordering steps as schema, so assistants can answer "how do I order from Internetily?". */
+export function howToOrderJsonLd(steps: { title: string; copy: string }[]) {
+  const url = absUrl("/shop/how-to-order")
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "HowTo",
+        "@id": `${url}#howto`,
+        name: "How to order network equipment from Internetily Shop",
+        url,
+        step: steps.map((s, i) => ({ "@type": "HowToStep", position: i + 1, name: s.title, text: s.copy })),
+      },
+      {
+        ...breadcrumbJsonLd([
+          { name: "Shop", path: "/shop" },
+          { name: "How to order", path: "/shop/how-to-order" },
+        ]),
+        "@id": `${url}#breadcrumb`,
+      },
+    ],
+  }
+}
+
 export function shopHomeJsonLd(categories: ShopCategory[], settings: PublicShopSettings | null) {
   return {
     "@context": "https://schema.org",
@@ -395,17 +440,9 @@ export function shopHomeJsonLd(categories: ShopCategory[], settings: PublicShopS
         areaServed: { "@type": "Country", name: "Kenya" },
         currenciesAccepted: "KES",
         paymentAccepted: "M-Pesa",
-        ...(settings?.support_email || settings?.support_phone
-          ? {
-              contactPoint: {
-                "@type": "ContactPoint",
-                contactType: "sales",
-                areaServed: "KE",
-                ...(settings?.support_email ? { email: settings.support_email } : {}),
-                ...(settings?.support_phone ? { telephone: settings.support_phone } : {}),
-              },
-            }
-          : {}),
+        logo: absUrl("/internetily-icon-192.png"),
+        image: absUrl("/internetily-icon-192.png"),
+        ...(storeContact(settings) ? { contactPoint: storeContact(settings) } : {}),
       },
       {
         "@type": "ItemList",

@@ -144,6 +144,12 @@ export default function FinancialReportsPage() {
     return rows.slice(0, MOVEMENT_ROWS)
   }, [report, view])
 
+  const costMix = useMemo(() => {
+    if (!report) return []
+    if (view === "combined") return report.expense_categories
+    return report.expense_categories_by_account?.[view] ?? []
+  }, [report, view])
+
   const summary: FinancialSummary | null = report
     ? view === "combined" ? report.combined : report.accounts[view]
     : null
@@ -314,8 +320,9 @@ export default function FinancialReportsPage() {
         <Card className="border-slate-800 bg-slate-900">
           <CardHeader><CardTitle className="text-white">Cost mix</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            {report?.expense_categories.length ? report.expense_categories.map((item) => (
-              <div key={item.category} className="flex items-center justify-between gap-3 border-b border-slate-800 pb-3 text-sm"><span className="capitalize text-slate-300">{item.category}</span><strong className="text-white">{kes(item.total)}</strong></div>
+            <p className="-mt-1 text-xs text-slate-500">{view === "combined" ? "Both accounts" : accountNames[view]} · totals by type; open the ledger for each entry</p>
+            {costMix.length ? costMix.map((item) => (
+              <div key={item.category} className="flex items-center justify-between gap-3 border-b border-slate-800 pb-3 text-sm"><span className="capitalize text-slate-300">{item.category}{item.count && item.count > 1 ? <span className="ml-1 normal-case text-xs text-slate-500">· {item.count} entries</span> : null}</span><strong className="text-white">{kes(item.total)}</strong></div>
             )) : <p className="text-sm text-slate-500">No operating costs in this period.</p>}
           </CardContent>
         </Card>

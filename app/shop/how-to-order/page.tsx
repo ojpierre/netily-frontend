@@ -3,10 +3,19 @@ import Link from "next/link"
 import { ArrowRight, CheckCircle2, CreditCard, MessageCircle, PackageSearch, Truck } from "lucide-react"
 import { Navigation } from "@/shop-ui/components/navigation"
 import { PremiumFooter } from "@/shop-ui/components/premium-footer"
+import { JsonLd } from "@/shop-ui/components/seo-blocks"
+import { howToOrderJsonLd } from "@/shop-ui/lib/shop-seo"
 
 export const metadata: Metadata = {
   title: "How to Order Network Equipment | Internetily Shop",
   description: "How to choose, pay for and track routers, fibre, Wi-Fi, CCTV and ISP equipment from Internetily Shop in Kenya.",
+  alternates: { canonical: "/shop/how-to-order" },
+  openGraph: {
+    title: "How to Order Network Equipment | Internetily Shop",
+    description: "Choose, pay with M-Pesa and track routers, fibre, Wi-Fi and ISP equipment from Internetily Shop in Kenya.",
+    url: "/shop/how-to-order",
+    type: "website",
+  },
 }
 
 const steps = [
@@ -19,6 +28,7 @@ const steps = [
 export default function HowToOrderPage() {
   return (
     <main className="min-h-screen bg-background text-foreground">
+      <JsonLd data={howToOrderJsonLd(steps)} />
       <Navigation />
       <section className="bg-[#06183b] px-6 pb-16 pt-28 text-white lg:pt-40">
         <div className="mx-auto max-w-5xl"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#a8c5ff]">Ordering guide</p><h1 className="mt-3 max-w-3xl text-4xl font-semibold leading-tight md:text-5xl">From equipment shortlist to delivery, without guesswork.</h1><p className="mt-5 max-w-2xl text-base leading-7 text-white/70">Internetily Shop is built for practical network purchases. Browse independently, or ask us to check the combination before you pay.</p></div>
