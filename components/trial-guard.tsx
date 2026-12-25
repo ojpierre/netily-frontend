@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback } from "react"
 import { usePathname } from "next/navigation"
 import { useSubscriptionPaymentRecovery } from "@/hooks/use-subscription-payment-recovery"
 import {
-  Check,
   ArrowRight,
   Loader2,
   LogOut,
@@ -17,6 +16,7 @@ import {
   ShieldAlert,
   RefreshCw,
   Clock,
+  CreditCard,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -78,7 +78,7 @@ type PaymentStatus = "idle" | "sending" | "waiting" | "success" | "failed" | "ti
 type DialogStep = "checkout" | "success" | "failed" | "timeout"
 
 const POLL_INTERVAL_MS = 3000
-const TIMEOUT_SECONDS  = 30
+const TIMEOUT_SECONDS  = 90
 
 interface PaymentDialogProps {
   open: boolean
@@ -88,6 +88,8 @@ interface PaymentDialogProps {
   amountDue?: number | null
   invoiceNumber?: string | null
   billingBreakdown?: BillingBreakdown | null
+  billingPeriod: "monthly" | "yearly"
+  onActivated: () => void
 }
 
 interface BillingBreakdown {
@@ -119,6 +121,8 @@ function PaymentDialog({
   amountDue,
   invoiceNumber,
   billingBreakdown,
+  billingPeriod,
+  onActivated,
 }: PaymentDialogProps) {
   const { logout } = useAdminAuth()
 
@@ -137,6 +141,14 @@ function PaymentDialog({
   const [pendingPaymentId, setPendingPaymentId] = useState<string | null>(null)
   const [paymentError, setPaymentError] = useState<string | null>(null)
   const [paymentFeedback, setPaymentFeedback] = useState<string | null>(null)
+  const [paymentMethod, setPaymentMethod] = useState<"mpesa_stk" | "card">("mpesa_stk")
+  const [cardCheckoutUrl, setCardCheckoutUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (step !== "success") return
+    const timer = window.setTimeout(onActivated, 2200)
+    return () => window.clearTimeout(timer)
+  }, [step, onActivated])
 
   // Countdown (for the waiting state)
   const [countdown, setCountdown] = useState(TIMEOUT_SECONDS)
@@ -150,9 +162,10 @@ function PaymentDialog({
         const res = await adminApi.getLatestPendingSubscriptionPayment()
         if (cancelled || !res.payment?.id) return
         setPendingPaymentId(res.payment.id)
-        setCountdown(TIMEOUT_SECONDS)
+        setPaymentMethod(res.payment.payment_method === "card" ? "card" : "mpesa_stk")
+        setCountdown(res.payment.payment_method === "card" ? 300 : TIMEOUT_SECONDS)
         setPaymentError(null)
-        setPaymentFeedback("We found a recent STK payment and are checking M-Pesa confirmation.")
+        setPaymentFeedback("We found a recent payment and are checking its status.")
         setPaymentStatus("waiting")
         setStep("checkout")
       } catch {
@@ -186,7 +199,6 @@ function PaymentDialog({
     setPaymentStatus("success")
     setPaymentFeedback("Payment confirmed. Opening your dashboard.")
     setStep("success")
-    setTimeout(() => window.location.reload(), 2500)
   }, [phoneNumber])
 
   const failPayment = useCallback((message?: string | null) => {
@@ -200,7 +212,7 @@ function PaymentDialog({
 
   const timeoutPayment = useCallback((message?: string | null) => {
     setPaymentStatus("timeout")
-    setPaymentError(message || "We could not confirm the payment within 30 seconds.")
+    setPaymentError(message || "Payment is taking longer than expected. Check its status again shortly.")
     setPaymentFeedback(null)
     setStep("timeout")
   }, [])
@@ -264,14 +276,14 @@ function PaymentDialog({
         settled = true
         timeoutPayment()
       }
-    }, TIMEOUT_SECONDS * 1000)
+    }, (paymentMethod === "card" ? 300 : TIMEOUT_SECONDS) * 1000)
 
     return () => {
       settled = true
       clearInterval(pollInterval)
       clearTimeout(timeout)
     }
-  }, [paymentStatus, pendingPaymentId, completeSuccessfulPayment, failPayment, timeoutPayment])
+  }, [paymentStatus, pendingPaymentId, paymentMethod, completeSuccessfulPayment, failPayment, timeoutPayment])
 
   // ─── Countdown timer ───
   useEffect(() => {
@@ -307,17 +319,17 @@ function PaymentDialog({
 
   const canPay = Boolean(
     selectedPlan &&
-    !isEnterprisePlan(selectedPlan) &&
+    (isPaidSubscription || !isEnterprisePlan(selectedPlan)) &&
     (!isPaidSubscription || getPaymentAmount(selectedPlan) > 0)
   )
 
   useEffect(() => {
     if (!open || plansLoading || plans.length === 0) return
-    const starter = plans.find((plan) => plan.code === "starter") ||
-      plans.find((plan) => plan.code !== "enterprise") ||
-      plans[0]
+    const starter = (isPaidSubscription ? plans[0] : null) || plans.find((plan) => plan.code === "starter") ||
+      plans.find((plan) => !isEnterprisePlan(plan)) ||
+      null
     setSelectedPlan(starter)
-  }, [open, plans, plansLoading])
+  }, [open, plans, plansLoading, isPaidSubscription])
 
   const BillingBreakdownPanel = () => {
     if (!isPaidSubscription) return null
@@ -447,8 +459,8 @@ function PaymentDialog({
   }
 
   const handlePay = async () => {
-    if (!selectedPlan || isEnterprisePlan(selectedPlan)) return
-    if (!isValidKenyanPhone(phoneNumber)) {
+    if (!selectedPlan || (!isPaidSubscription && isEnterprisePlan(selectedPlan))) return
+    if (paymentMethod === "mpesa_stk" && !isValidKenyanPhone(phoneNumber)) {
       setPhoneError("Enter a valid Safaricom number (e.g. 0712345678)")
       return
     }
@@ -456,24 +468,33 @@ function PaymentDialog({
     setPaymentError(null)
     setPaymentFeedback(null)
     setPaymentStatus("sending")
+    const cardWindow = paymentMethod === "card" ? window.open("about:blank", "_blank") : null
+    if (cardWindow) cardWindow.opener = null
 
     try {
       const res = await adminApi.initiateSubscriptionPayment({
         plan_id: selectedPlan.code,
-        payment_method: "mpesa_stk",
-        phone_number: formatPhoneNumber(phoneNumber),
-        billing_period: "monthly",
+        payment_method: paymentMethod,
+        ...(paymentMethod === "mpesa_stk" ? { phone_number: formatPhoneNumber(phoneNumber) } : {}),
+        billing_period: isPaidSubscription ? billingPeriod : "monthly",
         ...(isPaidSubscription && getPaymentAmount(selectedPlan) > 0
           ? { amount: getPaymentAmount(selectedPlan) }
           : {}),
       })
-      toast.success("STK push sent. Check your phone.")
+      if (paymentMethod === "card") {
+        if (!res.authorization_url) throw new Error("Card checkout could not be opened.")
+        setCardCheckoutUrl(res.authorization_url)
+        if (cardWindow) cardWindow.location.href = res.authorization_url
+      } else {
+        toast.success("STK push sent. Check your phone.")
+      }
       setPendingPaymentId(res.payment_id)
-      setCountdown(TIMEOUT_SECONDS)
-      setPaymentFeedback("STK sent. Enter your M-Pesa PIN to complete payment.")
+      setCountdown(paymentMethod === "card" ? 300 : TIMEOUT_SECONDS)
+      setPaymentFeedback(paymentMethod === "card" ? "Complete your payment in the Paystack tab." : "STK sent. Enter your M-Pesa PIN to complete payment.")
       setPaymentStatus("waiting")
     } catch (err: any) {
-      setPaymentError(err.message || "We could not send the STK push. Please try again.")
+      cardWindow?.close()
+      setPaymentError(err.message || "We could not start the payment. Please try again.")
       setPaymentFeedback(null)
       setPaymentStatus("idle")
     }
@@ -481,6 +502,7 @@ function PaymentDialog({
 
   const handleRetry = () => {
     setPendingPaymentId(null)
+    setCardCheckoutUrl(null)
     setPaymentError(null)
     setPaymentFeedback(null)
     setPhoneError(null)
@@ -523,7 +545,7 @@ function PaymentDialog({
         !checkDateExpired(new Date(subscription.trial_ends_at))
 
       if (isNowActive || trialStillValid) {
-        window.location.reload()
+        onActivated()
       } else {
         toast.info(
           "Payment not confirmed yet. If you entered your PIN, please wait a moment and try again."
@@ -535,7 +557,8 @@ function PaymentDialog({
     }
   }
 
-  const progressPct = Math.max(0, Math.min(100, ((TIMEOUT_SECONDS - countdown) / TIMEOUT_SECONDS) * 100))
+  const waitingSeconds = paymentMethod === "card" ? 300 : TIMEOUT_SECONDS
+  const progressPct = Math.max(0, Math.min(100, ((waitingSeconds - countdown) / waitingSeconds) * 100))
 
   return (
     <Dialog open={open} onOpenChange={() => {}}>
@@ -544,8 +567,27 @@ function PaymentDialog({
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}
-        className="flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:h-[92dvh] sm:max-h-[92dvh] sm:w-[min(calc(100vw-2rem),48rem)] lg:w-[min(calc(100vw-4rem),56rem)]"
+        className="relative flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-md flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-h-[92dvh] sm:max-w-md"
       >
+        {step === "success" && <div aria-hidden="true" className="payment-wave" />}
+        <style jsx>{`
+          .payment-wave {
+            position: absolute;
+            z-index: 1;
+            pointer-events: none;
+            inset: 0;
+            background: linear-gradient(135deg, #0d9488, #38bdf8 55%, #6366f1);
+            animation: payment-wave-in 1.8s ease-out both;
+          }
+          @keyframes payment-wave-in {
+            0% { clip-path: ellipse(0% 0% at 50% 100%); opacity: 1; }
+            45% { clip-path: ellipse(140% 100% at 50% 100%); opacity: 1; }
+            100% { clip-path: ellipse(160% 120% at 50% 100%); opacity: 0; }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .payment-wave { animation: none; display: none; }
+          }
+        `}</style>
         {/* ── Header ── */}
         <div className="flex shrink-0 flex-col gap-3 border-b bg-background/95 px-4 pb-3 pt-4 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:pt-5">
           <div className="flex min-w-0 items-start gap-3 sm:items-center">
@@ -580,117 +622,76 @@ function PaymentDialog({
             {/* ── UNIFIED PLAN + PAYMENT CHECKOUT ── */}
             {step === "checkout" && (
               <div className="space-y-4">
-                <p className="text-sm text-slate-600 dark:text-slate-400">
-                  {isPaidSubscription
-                    ? "Review your cycle summary, confirm Starter, and pay to restore access."
-                    : "Choose a plan to continue. Starter is selected for the fastest activation."}
-                </p>
+                <div className="text-center">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {isPaidSubscription ? "Subscription balance" : "Subscription checkout"}
+                  </p>
+                  <p className="mt-1 text-3xl font-bold tracking-tight">
+                    {getPaymentAmount(selectedPlan) > 0 ? kes(getPaymentAmount(selectedPlan)) : "Amount unavailable"}
+                  </p>
+                  {invoiceNumber && <p className="mt-1 text-xs text-muted-foreground">Invoice {invoiceNumber}</p>}
+                </div>
 
-                <BillingBreakdownPanel />
-
-                {plansLoading ? (
-                  <div className="flex items-center justify-center py-12">
-                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
-                  </div>
-                ) : plans.length === 0 ? (
-                  <div className="text-center py-10">
-                    <p className="text-slate-500 text-sm">No plans available. Please contact support.</p>
-                  </div>
-                ) : (
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {plans.map((plan) => {
-                      const selected = selectedPlan?.id === plan.id
-                      const enterprise = isEnterprisePlan(plan)
-                      const amount = getPaymentAmount(plan)
-                      const features = getFeatures(plan)
-                      return (
-                        <button
-                          key={plan.id}
-                          type="button"
-                          aria-pressed={selected}
-                          disabled={paymentStatus !== "idle"}
-                          onClick={() => handleSelectPlan(plan)}
-                          className={`relative min-w-0 w-full rounded-xl border p-4 text-left transition-all ${
-                            selected
-                              ? "border-primary bg-primary/5 ring-2 ring-primary/15"
-                              : "border-slate-200 hover:border-slate-400 dark:border-slate-700"
-                          }`}
-                        >
-                          <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                            <div className="flex min-w-0 items-start gap-2">
-                              <span className={`mt-0.5 flex h-4 w-4 items-center justify-center rounded-full border ${selected ? "border-primary bg-primary" : "border-slate-300"}`}>
-                                {selected && <Check className="h-3 w-3 text-white" />}
-                              </span>
-                              <div className="min-w-0">
-                                <span className="break-words font-semibold">{plan.name}</span>
-                                {plan.code === "starter" && <p className="text-[10px] font-medium text-primary">Default</p>}
-                              </div>
-                            </div>
-                            <div className="shrink-0 text-left sm:text-right">
-                              <span className="block text-base font-bold leading-tight">{enterprise ? "Contact us" : amount > 0 ? kes(amount) : "Verify bill"}</span>
-                              {!enterprise && <span className="text-xs text-slate-500">{isPaidSubscription ? " due" : "/mo"}</span>}
-                            </div>
-                          </div>
-                          <div className="space-y-1.5">
-                            {features.slice(0, 3).map((feature) => (
-                              <span key={feature} className="flex items-start gap-1.5 text-xs text-slate-500">
-                                <Check className="h-3 w-3 shrink-0 text-success" />
-                                <span className="min-w-0 break-words">{feature}</span>
-                              </span>
-                            ))}
-                          </div>
-                        </button>
-                      )
-                    })}
+                {!isPaidSubscription && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="subscription-plan">Plan</Label>
+                    <select id="subscription-plan" value={selectedPlan?.code || ""} disabled={plansLoading}
+                      onChange={(event) => {
+                        const plan = plans.find((item) => item.code === event.target.value)
+                        if (plan) handleSelectPlan(plan)
+                      }}
+                      className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+                      {!selectedPlan && <option value="">Loading plans</option>}
+                      {plans.filter((plan) => !isEnterprisePlan(plan)).map((plan) => (
+                        <option key={plan.id} value={plan.code}>{plan.name}</option>
+                      ))}
+                    </select>
                   </div>
                 )}
 
-                {selectedPlan && isEnterprisePlan(selectedPlan) && paymentStatus === "idle" && (
-                  <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-                    <p className="text-sm font-semibold">Enterprise is tailored to your operation</p>
-                    <p className="mt-1 text-xs text-slate-500">Talk to Netily for custom limits, pricing, onboarding, and support terms.</p>
-                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                      <a href="https://wa.me/254799538923?text=Hello%20Netily%20Support%2C%20I%20want%20to%20discuss%20the%20Enterprise%20plan." target="_blank" rel="noreferrer" className="inline-flex h-10 flex-1 items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white hover:bg-primary/90">Contact on WhatsApp</a>
-                      <a href="mailto:support@netily.co.ke?subject=Enterprise%20Plan%20Enquiry" className="inline-flex h-10 flex-1 items-center justify-center rounded-md border border-slate-300 px-4 text-sm font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900">Email support</a>
-                    </div>
-                  </div>
-                )}
-
-                {selectedPlan && !isEnterprisePlan(selectedPlan) && paymentStatus === "idle" && (
-                  <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                    <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold">Pay with M-Pesa</p>
-                        <p className="text-xs text-slate-500">An STK prompt will be sent to your phone.</p>
-                      </div>
-                      <p className="shrink-0 text-base font-bold sm:text-right">{getPaymentAmount(selectedPlan) > 0 ? kes(getPaymentAmount(selectedPlan)) : "Needs review"}</p>
-                    </div>
-
-                    {paymentError && (
-                      <div className="mb-3 flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-3">
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-                        <p className="text-xs text-destructive">{paymentError}</p>
-                      </div>
-                    )}
-
-                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="mpesa-phone" className="text-xs">Safaricom phone number</Label>
-                        <Input id="mpesa-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="0712345678" value={phoneNumber} onChange={(event) => { setPhoneNumber(event.target.value); setPhoneError(null); setPaymentError(null) }} aria-invalid={Boolean(phoneError)} />
-                        <p className={`text-[10px] ${phoneError ? "text-destructive" : "text-slate-400"}`}>{phoneError || "Use the number that should receive the STK prompt."}</p>
-                      </div>
-                      <Button className="h-10 w-full bg-success px-6 text-white hover:bg-green-700 sm:w-auto" onClick={handlePay} disabled={!phoneNumber.trim() || !canPay}>
-                        <Phone className="mr-2 h-4 w-4" />
-                        {canPay ? "Pay now" : "Bill needs review"}
+                {paymentStatus === "idle" && (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-2" aria-label="Payment method">
+                      <Button type="button" variant={paymentMethod === "mpesa_stk" ? "default" : "outline"}
+                        aria-pressed={paymentMethod === "mpesa_stk"} onClick={() => { setPaymentMethod("mpesa_stk"); setPaymentError(null) }}>
+                        <Phone className="mr-2 h-4 w-4" /> M-Pesa
+                      </Button>
+                      <Button type="button" variant={paymentMethod === "card" ? "default" : "outline"}
+                        aria-pressed={paymentMethod === "card"} onClick={() => { setPaymentMethod("card"); setPaymentError(null) }}>
+                        <CreditCard className="mr-2 h-4 w-4" /> Card
                       </Button>
                     </div>
+                    {paymentMethod === "mpesa_stk" ? (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="mpesa-phone">M-Pesa phone number</Label>
+                        <Input id="mpesa-phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="0712345678"
+                          value={phoneNumber} onChange={(event) => { setPhoneNumber(event.target.value); setPhoneError(null); setPaymentError(null) }}
+                          aria-invalid={Boolean(phoneError)} />
+                        <p className={`text-xs ${phoneError ? "text-destructive" : "text-muted-foreground"}`}>
+                          {phoneError || "You will receive an STK prompt on this phone."}
+                        </p>
+                      </div>
+                    ) : <p className="text-sm text-muted-foreground">Complete your card payment on Paystack.</p>}
+                    {paymentError && <p role="alert" className="text-sm text-destructive">{paymentError}</p>}
+                    <Button className="h-11 w-full" onClick={handlePay}
+                      disabled={!canPay || (paymentMethod === "mpesa_stk" && !phoneNumber.trim())}>
+                      {canPay ? `Pay ${kes(getPaymentAmount(selectedPlan))}` : "Bill needs review"}
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Button>
                   </div>
+                )}
+
+                {isPaidSubscription && (
+                  <details className="rounded-xl border px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-medium text-muted-foreground">View bill breakdown</summary>
+                    <div className="mt-3"><BillingBreakdownPanel /></div>
+                  </details>
                 )}
 
                 {paymentStatus === "sending" && (
                   <div className="flex items-center justify-center gap-2 rounded-xl border p-5 text-slate-500">
                     <Loader2 className="h-5 w-5 animate-spin" />
-                    <span className="text-sm">Sending STK push...</span>
+                    <span className="text-sm">{paymentMethod === "card" ? "Opening Paystack..." : "Sending STK push..."}</span>
                   </div>
                 )}
 
@@ -698,9 +699,14 @@ function PaymentDialog({
                   <div className="space-y-3 rounded-xl border border-success/20 bg-success/10 p-5 text-center">
                     <Smartphone className="mx-auto h-8 w-8 animate-pulse text-success" />
                     <div>
-                      <p className="font-semibold text-green-800 dark:text-green-200">Approve on your phone</p>
+                      <p className="font-semibold text-green-800 dark:text-green-200">{paymentMethod === "card" ? "Waiting for card payment" : "Approve on your phone"}</p>
                       <p className="text-xs text-success">{paymentFeedback || "Waiting for M-Pesa confirmation."}</p>
                     </div>
+                    {paymentMethod === "card" && cardCheckoutUrl && (
+                      <a href={cardCheckoutUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-medium underline">
+                        Open Paystack checkout
+                      </a>
+                    )}
                     <div className="h-2 overflow-hidden rounded-full bg-green-200 dark:bg-success/15"><div className="h-2 rounded-full bg-success transition-all duration-1000" style={{ width: `${progressPct}%` }} /></div>
                     <p className="font-mono text-sm font-bold text-success">{formatCountdown(countdown)} remaining</p>
                   </div>
@@ -710,14 +716,14 @@ function PaymentDialog({
 
             {/* ── STEP: SUCCESS ── */}
             {step === "success" && (
-              <div className="text-center py-8 space-y-4">
+              <div className="relative z-10 text-center py-8 space-y-4">
                 <div className="w-16 h-16 mx-auto rounded-full bg-success/15 dark:bg-green-950 flex items-center justify-center">
                   <CheckCircle2 className="w-10 h-10 text-success" />
                 </div>
                 <div>
                   <h3 className="text-lg font-bold">Payment confirmed</h3>
                   <p className="text-sm text-slate-500 mt-1">
-                    Your subscription is active. Redirecting now.
+                    Your subscription is active. Opening your dashboard.
                   </p>
                   {selectedPlan && (
                     <p className="text-xs text-slate-400 mt-1">
@@ -730,7 +736,7 @@ function PaymentDialog({
                   <Loader2 className="w-3 h-3 animate-spin" />
                   Opening dashboard...
                 </div>
-                <Button className="bg-primary hover:bg-primary" onClick={() => window.location.reload()}>
+                <Button className="bg-primary hover:bg-primary" onClick={onActivated}>
                   Continue to Dashboard
                   <ArrowRight className="w-4 h-4 ml-2" />
                 </Button>
@@ -746,8 +752,8 @@ function PaymentDialog({
                 <div>
                   <h3 className="text-lg font-bold">Payment status</h3>
                   <p className="text-sm text-slate-500 mt-1">
-                    {paymentError || "We could not confirm the payment within 30 seconds."}
-                    {" "}If you entered your PIN, check the status before sending a new STK push.
+                    {paymentError || "Payment is taking longer than expected."}
+                    {" "}Check the status before starting another payment.
                   </p>
                 </div>
                 <div className="flex flex-col gap-2 max-w-xs mx-auto">
@@ -757,7 +763,7 @@ function PaymentDialog({
                   </Button>
                   <Button variant="outline" onClick={handleRetry}>
                     <Phone className="w-4 h-4 mr-2" />
-                    Send New STK
+                    {paymentMethod === "card" ? "Back to checkout" : "Send New STK"}
                   </Button>
                 </div>
               </div>
@@ -782,7 +788,7 @@ function PaymentDialog({
                   </Button>
                   <Button variant="outline" onClick={() => setStep("checkout")}>
                     <ArrowLeft className="w-4 h-4 mr-2" />
-                    Change Plan
+                    Back to checkout
                   </Button>
                 </div>
               </div>
@@ -808,6 +814,7 @@ export function TrialGuard({ children, trialDays = 14 }: { children: React.React
   const [cycleAmountDue, setCycleAmountDue] = useState<number | null>(null)
   const [cycleInvoiceNumber, setCycleInvoiceNumber] = useState<string | null>(null)
   const [billingBreakdown, setBillingBreakdown] = useState<BillingBreakdown | null>(null)
+  const [billingPeriod, setBillingPeriod] = useState<"monthly" | "yearly">("monthly")
   const pathname = usePathname()
 
   const allowedPaths = [
@@ -831,6 +838,7 @@ export function TrialGuard({ children, trialDays = 14 }: { children: React.React
         if (!active) return
 
         const plansArray = Array.isArray(plansData) ? plansData : ((plansData as any)?.results || [])
+        setBillingPeriod(subscription?.billing_period === "yearly" ? "yearly" : "monthly")
         setPlansLoading(false)
 
         if (!subscription || !subscription.status) {
@@ -870,7 +878,9 @@ export function TrialGuard({ children, trialDays = 14 }: { children: React.React
           .filter((plan: NetilyPlan) => plan.is_active !== false)
           .filter((plan: NetilyPlan) => plan.code === "starter" || plan.code === "enterprise")
           .sort((a: NetilyPlan, b: NetilyPlan) => (a.code === "starter" ? -1 : b.code === "starter" ? 1 : 0))
-        setRealPlans(checkoutPlans.length ? checkoutPlans : plansArray)
+        setRealPlans(subscription.is_trial === false && subscription.plan
+          ? [subscription.plan]
+          : (checkoutPlans.length ? checkoutPlans : plansArray).filter((plan: NetilyPlan) => plan.code !== "enterprise"))
 
         const buildBillingBreakdown = (usageData: any): BillingBreakdown | null => {
           if (!usageData) return null
@@ -1183,6 +1193,8 @@ export function TrialGuard({ children, trialDays = 14 }: { children: React.React
           amountDue={cycleAmountDue}
           invoiceNumber={cycleInvoiceNumber}
           billingBreakdown={billingBreakdown}
+          billingPeriod={billingPeriod}
+          onActivated={() => setIsExpired(false)}
         />
       </>
     )

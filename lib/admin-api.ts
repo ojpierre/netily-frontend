@@ -4430,15 +4430,16 @@ async activateService(
 
   async initiateSubscriptionPayment(data: {
     plan_id: string  // 'starter' | 'professional' | 'enterprise'
-    payment_method: 'mpesa_stk' | 'mpesa_paybill' | 'bank_transfer'
+    payment_method: 'mpesa_stk' | 'mpesa_paybill' | 'bank_transfer' | 'card'
     phone_number?: string
     billing_period: 'monthly' | 'yearly'
     amount?: number  // Override amount (e.g. invoice total)
     defer_billing_to_trial_end?: boolean  // If true, billing starts after trial ends
   }): Promise<{ 
     payment_id: string
-    checkout_request_id: string
-    merchant_request_id: string
+    checkout_request_id?: string
+    merchant_request_id?: string
+    authorization_url?: string
     message: string 
   }> {
     return this.request('/subscriptions/pay/', {
@@ -4478,6 +4479,7 @@ async activateService(
       id: string
       status: 'pending' | 'processing' | 'completed' | 'failed' | 'cancelled'
       amount: string
+      payment_method?: string
       phone_number?: string | null
       created_at?: string | null
     } | null
