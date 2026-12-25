@@ -514,6 +514,7 @@ export default function RouterDetailPage() {
 
   // Fix 2a: Updated handleReboot to gracefully handle connection drop
   const handleReboot = async () => {
+    if (!window.confirm("Reboot this router? Connected users will be disconnected.")) return
     setIsRebooting(true)
     try {
       if (isUsingDemoData) {

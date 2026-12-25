@@ -335,6 +335,7 @@ export default function RoutersPage() {
   }
 
   const handleReboot = async (routerId: number) => {
+    if (!window.confirm("Reboot this router? Connected users will be disconnected.")) return
     try {
       await adminApi.rebootRouter(routerId)
       toast.success("Reboot command sent successfully")
