@@ -567,7 +567,7 @@ function PaymentDialog({
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}
-        className="relative flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-md flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-h-[92dvh] sm:max-w-md"
+        className="fixed inset-x-auto bottom-auto left-1/2 right-auto top-1/2 -translate-x-1/2 -translate-y-1/2 flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-md flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-h-[92dvh] sm:max-w-md"
       >
         {step === "success" && <div aria-hidden="true" className="payment-wave" />}
         <style jsx>{`
