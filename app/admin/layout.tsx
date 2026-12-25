@@ -343,6 +343,8 @@ function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
   const [summaryLoaded, setSummaryLoaded] = useState(false)
   const [daysToDue, setDaysToDue] = useState<number | null>(null)
   const [phone, setPhone] = useState("")
+  const [paymentMethod, setPaymentMethod] = useState<"mpesa_stk" | "card">("mpesa_stk")
+  const [cardCheckoutUrl, setCardCheckoutUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [loadingData, setLoadingData] = useState(false)
   const [pendingPaymentId, setPendingPaymentId] = useState<string | null>(null)
@@ -415,7 +417,7 @@ function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
     if (!pendingPaymentId) return
     let cancelled = false
     let attempts = 0
-    const maxAttempts = 6
+    const maxAttempts = paymentMethod === "card" ? 60 : 18
     const poll = async () => {
       if (cancelled) return
       attempts += 1
@@ -445,7 +447,7 @@ function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
           return
         }
         setPaymentState("checking")
-        setStatusText(attempts <= 1 ? "Waiting for M-Pesa confirmation..." : "Still checking M-Pesa confirmation...")
+        setStatusText(paymentMethod === "card" ? "Waiting for card payment confirmation..." : "Waiting for M-Pesa confirmation...")
       } catch {
         setPaymentState("checking")
         setStatusText("Still checking payment status...")
@@ -453,17 +455,17 @@ function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
       if (attempts < maxAttempts) window.setTimeout(poll, 5000)
       else {
         setPaymentState("timeout")
-        setStatusText("We could not confirm this within 30 seconds. If you entered your PIN, tap Check status before sending another STK.")
-        toast.info("Payment is not confirmed yet. Check status in a moment or send a new STK.")
+        setStatusText("Payment is taking longer than expected. Check its status before starting another payment.")
+        toast.info("Payment is not confirmed yet. Check status in a moment.")
       }
     }
     window.setTimeout(poll, 4000)
     return () => { cancelled = true }
-  }, [pendingPaymentId])
+  }, [pendingPaymentId, paymentMethod])
 
   const pay = async () => {
     const normalizedPhone = normalizePhone(phone)
-    if (!normalizedPhone || normalizedPhone.length < 12) {
+    if (paymentMethod === "mpesa_stk" && (!normalizedPhone || normalizedPhone.length < 12)) {
       toast.error("Enter a valid M-Pesa phone number.")
       return
     }
@@ -477,20 +479,28 @@ function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
     }
 
     setLoading(true)
+    const cardWindow = paymentMethod === "card" ? window.open("about:blank", "_blank") : null
+    if (cardWindow) cardWindow.opener = null
     try {
       const { adminApi } = await import("@/lib/admin-api")
       const response = await adminApi.initiateSubscriptionPayment({
         plan_id: subscription.plan.code,
-        payment_method: "mpesa_stk",
-        phone_number: normalizedPhone,
+        payment_method: paymentMethod,
+        ...(paymentMethod === "mpesa_stk" ? { phone_number: normalizedPhone } : {}),
         billing_period: subscription.billing_period || "monthly",
         amount: payableAmount,
       })
+      if (paymentMethod === "card") {
+        if (!response.authorization_url) throw new Error("Card checkout could not be opened.")
+        setCardCheckoutUrl(response.authorization_url)
+        if (cardWindow) cardWindow.location.href = response.authorization_url
+      }
       setPendingPaymentId(response.payment_id)
       setPaymentState("checking")
-      setStatusText("STK sent. Enter your M-Pesa PIN to complete renewal.")
-      toast.success("STK Push sent. Check your phone.")
+      setStatusText(paymentMethod === "card" ? "Complete payment in the Paystack tab." : "STK sent. Enter your M-Pesa PIN to complete renewal.")
+      if (paymentMethod === "mpesa_stk") toast.success("STK Push sent. Check your phone.")
     } catch (error: any) {
+      cardWindow?.close()
       toast.error(error?.message || "Could not initiate renewal payment.")
     } finally {
       setLoading(false)
@@ -507,7 +517,7 @@ function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
   const checkPendingPayment = async () => {
     if (!pendingPaymentId) return
     setPaymentState("checking")
-    setStatusText("Checking M-Pesa confirmation...")
+    setStatusText("Checking payment confirmation...")
     try {
       const { adminApi } = await import("@/lib/admin-api")
       const result = await adminApi.checkSubscriptionPaymentStatus(pendingPaymentId)
@@ -533,7 +543,7 @@ function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
         return
       }
       setPaymentState("timeout")
-      setStatusText("M-Pesa has not confirmed this payment yet. If no money left the phone, you can send a new STK.")
+      setStatusText("Payment has not been confirmed yet. Check again before starting another payment.")
     } catch {
       setPaymentState("timeout")
       setStatusText("We could not reach billing status right now. Try Check status again in a moment.")
@@ -542,6 +552,7 @@ function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
 
   const resetPendingPayment = () => {
     setPendingPaymentId(null)
+    setCardCheckoutUrl(null)
     setPaymentState("idle")
     setStatusText("")
   }
@@ -567,7 +578,7 @@ function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
           <DialogHeader>
             <DialogTitle>Renew subscription early</DialogTitle>
             <DialogDescription>
-              Review the current Netily bill, then enter the M-Pesa number to receive an STK push.
+              Review your Netily bill and choose how to pay.
             </DialogDescription>
           </DialogHeader>
 
@@ -602,13 +613,21 @@ function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
                   </div>
                   <Separator />
                   <p className="text-xs leading-5 text-muted-foreground">
-                    Payments are confirmed by M-Pesa before the subscription is marked paid. If you pay early, the active billing cycle remains intact.
+                    Your subscription is updated after payment is confirmed. If you pay early, the active billing cycle remains intact.
                   </p>
                 </div>
               )}
             </div>
 
-            <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2" aria-label="Payment method">
+              <Button type="button" variant={paymentMethod === "mpesa_stk" ? "default" : "outline"}
+                aria-pressed={paymentMethod === "mpesa_stk"} disabled={loading || !!pendingPaymentId || isPaid}
+                onClick={() => setPaymentMethod("mpesa_stk")}>M-Pesa</Button>
+              <Button type="button" variant={paymentMethod === "card" ? "default" : "outline"}
+                aria-pressed={paymentMethod === "card"} disabled={loading || !!pendingPaymentId || isPaid}
+                onClick={() => setPaymentMethod("card")}><CreditCard className="mr-2 h-4 w-4" /> Card</Button>
+            </div>
+            {paymentMethod === "mpesa_stk" ? <div className="space-y-2">
               <Label htmlFor="sidebar-renew-phone">M-Pesa phone number</Label>
               <Input
                 id="sidebar-renew-phone"
@@ -618,7 +637,13 @@ function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
                 onChange={(event) => setPhone(event.target.value)}
                 maxLength={13}
               />
-            </div>
+            </div> : <p className="text-sm text-muted-foreground">Complete your card payment on Paystack.</p>}
+
+            {paymentMethod === "card" && cardCheckoutUrl && pendingPaymentId && (
+              <a href={cardCheckoutUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-medium underline">
+                Open Paystack checkout
+              </a>
+            )}
 
             {statusText && (
               <div className={`space-y-3 rounded-xl border p-3 text-sm font-medium ${
@@ -640,7 +665,7 @@ function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
                       Check status
                     </Button>
                     <Button type="button" size="sm" variant="outline" className="flex-1" onClick={resetPendingPayment}>
-                      Send new STK
+                      {paymentMethod === "card" ? "Back to checkout" : "Send new STK"}
                     </Button>
                   </div>
                 )}
@@ -649,7 +674,7 @@ function SidebarRenewNow({ collapsed }: { collapsed: boolean }) {
 
             <Button className="w-full" disabled={loading || loadingData || !!pendingPaymentId || isPaid} onClick={pay}>
               {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}
-              {isPaid ? "Invoice already paid" : `Send STK Push - ${kes(payableAmount)}`}
+              {isPaid ? "Invoice already paid" : paymentMethod === "card" ? `Pay by card - ${kes(payableAmount)}` : `Send STK Push - ${kes(payableAmount)}`}
             </Button>
           </div>
         </DialogContent>
