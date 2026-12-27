@@ -227,7 +227,7 @@ export function PaymentMethodPinDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-0 bg-transparent p-0 shadow-none sm:max-w-[380px]">
+      <DialogContent className="border-0 bg-transparent p-0 shadow-none sm:max-w-[420px]">
         <DialogTitle className="sr-only">{current.title}</DialogTitle>
         {blockedSetup ? (
           <div className="rounded-2xl border bg-background p-6 shadow-xl">

@@ -718,7 +718,7 @@ export const OtpCard: React.FC<OtpCardProps> = ({
         onPointerLeave?.(e);
       }}
       className={cx(
-        'relative mx-auto flex w-full max-w-[356px] flex-col items-center overflow-hidden rounded-[28px] border px-6 pb-6 pt-5 font-sans antialiased transition-colors duration-200 sm:px-7 sm:pb-7 sm:pt-6',
+        'relative mx-auto flex w-full max-w-[404px] flex-col items-center overflow-hidden rounded-[28px] border px-6 pb-6 pt-5 font-sans antialiased transition-colors duration-200 sm:px-7 sm:pb-7 sm:pt-6',
         cardClasses,
         disabled && 'opacity-65',
         className,
@@ -797,7 +797,7 @@ export const OtpCard: React.FC<OtpCardProps> = ({
                 }
                 transition={{ type: 'spring', stiffness: 460, damping: 26 }}
                 className={cx(
-                  'h-[54px] w-[46px] rounded-[11px] border text-center font-sans text-[19px] font-normal tabular-nums caret-current transition-[border-color,background-color,color] duration-150 focus:outline-none focus-visible:outline-none focus-visible:ring-0 sm:h-[58px] sm:w-[49px] sm:text-[20px]',
+                  'h-[54px] w-11 min-w-0 flex-1 max-w-[49px] rounded-[11px] border text-center font-sans text-[19px] font-normal tabular-nums caret-current transition-[border-color,background-color,color] duration-150 focus:outline-none focus-visible:outline-none focus-visible:ring-0 sm:h-[58px] sm:text-[20px]',
                   activeStatus === 'error'
                     ? 'border-rose-500/80 text-rose-500'
                     : activeStatus === 'success'
