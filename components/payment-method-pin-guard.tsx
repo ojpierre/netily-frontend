@@ -1,158 +1,327 @@
 "use client"
 
-import { FormEvent, ReactNode, useEffect, useState } from "react"
-import { Eye, EyeOff, KeyRound, Loader2, LockKeyhole, ShieldCheck } from "lucide-react"
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react"
+import { ShieldCheck } from "lucide-react"
+import { toast } from "sonner"
 import { adminApi, type PaymentMethodPinStatus } from "@/lib/admin-api"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { OtpCard, type OtpCardStatus } from "@/components/otp-card"
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "The security check could not be completed."
 }
 
-function PinInput({ id, label, value, onChange, visible, onToggle, autoFocus = false }: {
-  id: string
-  label: string
-  value: string
-  onChange: (value: string) => void
-  visible: boolean
-  onToggle: () => void
-  autoFocus?: boolean
-}) {
-  return <div className="space-y-2">
-    <Label htmlFor={id}>{label}</Label>
-    <div className="relative">
-      <Input
-        id={id}
-        autoFocus={autoFocus}
-        type={visible ? "text" : "password"}
-        inputMode="numeric"
-        autoComplete="off"
-        maxLength={6}
-        value={value}
-        onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, 6))}
-        className="h-12 pr-12 text-center font-mono text-xl tracking-[0.35em]"
-        aria-describedby={`${id}-hint`}
-      />
-      <button type="button" onClick={onToggle} className="absolute right-1 top-1 grid h-10 w-10 place-items-center text-muted-foreground" aria-label={visible ? "Hide PIN" : "Show PIN"}>
-        {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-      </button>
-    </div>
-    <p id={`${id}-hint`} className="text-xs text-muted-foreground">Enter exactly 6 digits.</p>
-  </div>
+type PinStep = "verify" | "setup" | "setup-confirm" | "reset-otp" | "reset-pin" | "reset-confirm"
+
+export interface PaymentMethodPinPromptOptions {
+  onSuccess: () => void | Promise<void>
 }
 
-export function PaymentMethodPinGuard({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<PaymentMethodPinStatus | null>(null)
-  const [pin, setPin] = useState("")
-  const [confirmation, setConfirmation] = useState("")
-  const [visible, setVisible] = useState(false)
-  const [busy, setBusy] = useState(false)
+export function PaymentMethodPinDialog({
+  open,
+  onOpenChange,
+  status,
+  onStatusChange,
+  onVerified,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  status: PaymentMethodPinStatus | null
+  onStatusChange: (status: PaymentMethodPinStatus) => void
+  onVerified: () => void | Promise<void>
+}) {
+  const [step, setStep] = useState<PinStep>("verify")
+  const [cardStatus, setCardStatus] = useState<OtpCardStatus>("idle")
   const [error, setError] = useState("")
-  const [lockedSeconds, setLockedSeconds] = useState(0)
+  const [firstPin, setFirstPin] = useState("")
+  const [resetOtp, setResetOtp] = useState("")
+  const [emailHint, setEmailHint] = useState("")
+  const [sendingOtp, setSendingOtp] = useState(false)
+  const [codeKey, setCodeKey] = useState(0)
 
+  // Reset modal state whenever opened
   useEffect(() => {
-    let active = true
-    const refresh = async (event?: Event) => {
-      const supplied = (event as CustomEvent<PaymentMethodPinStatus> | undefined)?.detail
-      try {
-        const next = supplied || await adminApi.getPaymentMethodPinStatus()
-        if (!active) return
-        setStatus(next)
-        setLockedSeconds(next.locked_seconds || 0)
-        setError(supplied && !next.unlocked && !next.bypass ? "The PIN was updated. Enter it to continue." : "")
-      } catch (requestError) {
-        if (active) setError(errorMessage(requestError))
-      }
-    }
-    void refresh()
-    window.addEventListener("netily-payment-pin-status-changed", refresh)
-    window.addEventListener("focus", refresh)
-    return () => {
-      active = false
-      window.removeEventListener("netily-payment-pin-status-changed", refresh)
-      window.removeEventListener("focus", refresh)
-    }
-  }, [])
+    if (!open) return
+    setStep(status && !status.configured ? "setup" : "verify")
+    setCardStatus("idle")
+    setError("")
+    setFirstPin("")
+    setResetOtp("")
+    setCodeKey((k) => k + 1)
+  }, [open, status?.configured])
 
-  useEffect(() => {
-    const relock = () => {
-      setStatus((current) => current?.bypass ? current : current ? { ...current, unlocked: false } : current)
-      setError("Your Payment Methods unlock expired. Enter the PIN to continue.")
-    }
-    window.addEventListener("netily-payment-pin-required", relock)
-    return () => window.removeEventListener("netily-payment-pin-required", relock)
-  }, [])
+  const finishUnlock = async (next: PaymentMethodPinStatus) => {
+    onStatusChange(next)
+    setCardStatus("success")
+    await new Promise((r) => setTimeout(r, 350))
+    onOpenChange(false)
+    await onVerified()
+  }
 
-  useEffect(() => {
-    if (lockedSeconds <= 0) return
-    const timer = window.setInterval(() => setLockedSeconds((current) => Math.max(0, current - 1)), 1000)
-    return () => window.clearInterval(timer)
-  }, [lockedSeconds])
-
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    if (pin.length !== 6) { setError("Enter the complete 6-digit PIN."); return }
-    if (!status?.configured && pin !== confirmation) { setError("The two PIN entries do not match."); return }
-    setBusy(true)
+  const handleRequestResetOtp = async () => {
+    if (sendingOtp) return
+    setSendingOtp(true)
     setError("")
     try {
-      // First-time setup on this page opens it straight away: the admin just
-      // typed the PIN twice, so verify it immediately after saving.
-      if (!status?.configured) await adminApi.setupPaymentMethodPin(pin, confirmation)
-      const next = await adminApi.verifyPaymentMethodPin(pin)
-      setStatus(next)
-      setLockedSeconds(next.locked_seconds || 0)
-      setPin("")
-      setConfirmation("")
-    } catch (requestError: any) {
-      setError(errorMessage(requestError))
-      if (requestError?.data?.locked_seconds) setLockedSeconds(Number(requestError.data.locked_seconds))
-      setPin("")
+      const res = await adminApi.requestPaymentMethodPinReset()
+      setEmailHint(res.email_hint || "your admin email")
+      toast.success(res.detail || "Verification code sent to your email.")
+      setStep("reset-otp")
+      setCardStatus("idle")
+      setCodeKey((k) => k + 1)
+    } catch (err) {
+      setError(errorMessage(err))
+      toast.error(errorMessage(err))
     } finally {
-      setBusy(false)
+      setSendingOtp(false)
     }
   }
 
-  if (status?.unlocked || status?.bypass) return <>{children}</>
+  const handleComplete = async (code: string): Promise<boolean> => {
+    setError("")
 
-  if (!status && !error) {
-    return <div className="grid min-h-[60vh] place-items-center"><Loader2 className="h-7 w-7 animate-spin text-primary" /><span className="sr-only">Checking Payment Methods security</span></div>
+    if (step === "verify") {
+      try {
+        const next = await adminApi.verifyPaymentMethodPin(code)
+        await finishUnlock(next)
+        return true
+      } catch (err) {
+        setError(errorMessage(err))
+        return false
+      }
+    }
+
+    if (step === "setup") {
+      setFirstPin(code)
+      setStep("setup-confirm")
+      setCardStatus("idle")
+      setCodeKey((k) => k + 1)
+      return true
+    }
+
+    if (step === "setup-confirm") {
+      if (code !== firstPin) {
+        setError("PINs do not match. Please try again.")
+        setFirstPin("")
+        setStep("setup")
+        setCodeKey((k) => k + 1)
+        return false
+      }
+      try {
+        await adminApi.setupPaymentMethodPin(firstPin, code)
+        const next = await adminApi.verifyPaymentMethodPin(code)
+        toast.success("Payment Methods PIN created.")
+        await finishUnlock(next)
+        return true
+      } catch (err) {
+        setError(errorMessage(err))
+        setFirstPin("")
+        setStep("setup")
+        setCodeKey((k) => k + 1)
+        return false
+      }
+    }
+
+    if (step === "reset-otp") {
+      setResetOtp(code)
+      setStep("reset-pin")
+      setCardStatus("idle")
+      setCodeKey((k) => k + 1)
+      return true
+    }
+
+    if (step === "reset-pin") {
+      setFirstPin(code)
+      setStep("reset-confirm")
+      setCardStatus("idle")
+      setCodeKey((k) => k + 1)
+      return true
+    }
+
+    if (step === "reset-confirm") {
+      if (code !== firstPin) {
+        setError("PINs do not match. Please try again.")
+        setFirstPin("")
+        setStep("reset-pin")
+        setCodeKey((k) => k + 1)
+        return false
+      }
+      try {
+        const next = await adminApi.confirmPaymentMethodPinReset(resetOtp, firstPin, code)
+        toast.success("Payment Methods PIN has been reset.")
+        await finishUnlock(next)
+        return true
+      } catch (err) {
+        setError(errorMessage(err))
+        setFirstPin("")
+        setStep("reset-otp")
+        setCodeKey((k) => k + 1)
+        return false
+      }
+    }
+
+    return false
   }
 
-  const setup = Boolean(status && !status.configured)
-  return <div className="flex min-h-[65vh] items-center justify-center p-4">
-    <Card className="w-full max-w-md rounded-lg">
-      <CardHeader className="space-y-3 text-center">
-        <div className="mx-auto grid h-14 w-14 place-items-center rounded-lg bg-primary/10 text-primary">
-          {setup ? <KeyRound className="h-7 w-7" /> : <LockKeyhole className="h-7 w-7" />}
-        </div>
-        <CardTitle>{setup ? "Protect payment settings" : "Enter Payment Methods PIN"}</CardTitle>
-        <CardDescription>
-          {setup
-            ? "Create a six-digit PIN before managing settlement accounts and gateway credentials."
-            : "Confirm the tenant PIN to manage gateways and settlement channels."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {error && <Alert variant="destructive" className="mb-5"><AlertDescription>{error}</AlertDescription></Alert>}
-        {setup && !status?.can_setup ? (
-          <Alert><ShieldCheck className="h-4 w-4" /><AlertDescription>The principal tenant administrator must set the first PIN. Your existing page permissions remain unchanged.</AlertDescription></Alert>
+  const meta: Record<
+    PinStep,
+    { title: string; description: string; helpLabel?: string; helpLinkText?: string; onHelpClick?: () => void }
+  > = {
+    verify: {
+      title: "Enter PIN",
+      description: "Enter your 6-digit Payment Methods PIN to modify payment channels.",
+      helpLabel: "Forgot PIN?",
+      helpLinkText: sendingOtp ? "Sending code..." : "Reset via email",
+      onHelpClick: () => {
+        void handleRequestResetOtp()
+      },
+    },
+    setup: {
+      title: "Set a PIN",
+      description: "Create a 6-digit PIN to protect changes to your payment channels.",
+    },
+    "setup-confirm": {
+      title: "Confirm PIN",
+      description: "Re-enter your 6-digit PIN to finish setup.",
+      helpLabel: "Start over?",
+      helpLinkText: "Re-enter PIN",
+      onHelpClick: () => {
+        setFirstPin("")
+        setError("")
+        setStep("setup")
+        setCardStatus("idle")
+        setCodeKey((k) => k + 1)
+      },
+    },
+    "reset-otp": {
+      title: "Enter OTP",
+      description: `We sent a 6-digit code to ${emailHint || "your admin email"}. Enter it to reset your PIN.`,
+      helpLabel: "Didn't get it?",
+      helpLinkText: sendingOtp ? "Sending..." : "Resend code",
+      onHelpClick: () => {
+        void handleRequestResetOtp()
+      },
+    },
+    "reset-pin": {
+      title: "New PIN",
+      description: "Choose a new 6-digit Payment Methods PIN.",
+    },
+    "reset-confirm": {
+      title: "Confirm PIN",
+      description: "Re-enter your new 6-digit PIN to save it.",
+      helpLabel: "Start over?",
+      helpLinkText: "Re-enter PIN",
+      onHelpClick: () => {
+        setFirstPin("")
+        setError("")
+        setStep("reset-pin")
+        setCardStatus("idle")
+        setCodeKey((k) => k + 1)
+      },
+    },
+  }
+
+  const current = meta[step]
+  const blockedSetup = step === "setup" && status && !status.can_setup
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="border-0 bg-transparent p-0 shadow-none sm:max-w-[380px]">
+        <DialogTitle className="sr-only">{current.title}</DialogTitle>
+        {blockedSetup ? (
+          <div className="rounded-2xl border bg-background p-6 shadow-xl">
+            <Alert>
+              <ShieldCheck className="h-4 w-4" />
+              <AlertDescription>
+                Only the tenant administrator can create the Payment Methods PIN before channels can be changed.
+              </AlertDescription>
+            </Alert>
+          </div>
         ) : (
-          <form onSubmit={submit} className="space-y-5">
-            <PinInput id="payment-method-pin" label={setup ? "Create PIN" : "Payment Methods PIN"} value={pin} onChange={setPin} visible={visible} onToggle={() => setVisible((current) => !current)} autoFocus />
-            {setup && <PinInput id="payment-method-pin-confirm" label="Confirm PIN" value={confirmation} onChange={setConfirmation} visible={visible} onToggle={() => setVisible((current) => !current)} />}
-            {setup && <p className="rounded-md bg-muted px-3 py-2 text-xs leading-5 text-muted-foreground">Use a PIN your tenant administrator can remember, but avoid repeated or sequential digits. It is stored as a secure hash.</p>}
-            {!setup && <p className="text-center text-xs text-muted-foreground">Access stays unlocked for 15 minutes on this signed-in session.</p>}
-            <Button className="h-12 w-full" disabled={busy || lockedSeconds > 0 || pin.length !== 6 || (setup && confirmation.length !== 6)}>
-              {busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Checking...</> : lockedSeconds > 0 ? `Try again in ${Math.ceil(lockedSeconds / 60)} min` : setup ? "Set PIN and continue" : "Unlock Payment Methods"}
-            </Button>
-          </form>
+          <OtpCard
+            key={`${step}-${codeKey}`}
+            length={6}
+            autoFocus
+            title={current.title}
+            description={error || current.description}
+            status={cardStatus}
+            statusMessage={error || undefined}
+            helpLabel={current.helpLabel}
+            helpLinkText={current.helpLinkText}
+            onHelpClick={current.onHelpClick}
+            onComplete={handleComplete}
+            onReset={() => {
+              setError("")
+              setCardStatus("idle")
+            }}
+          />
         )}
-      </CardContent>
-    </Card>
-  </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/**
+ * Hook that gates payment-channel mutations behind the Payment Methods PIN
+ * while allowing anyone with page access to view payment methods freely.
+ */
+export function usePaymentMethodPinGate() {
+  const [status, setStatus] = useState<PaymentMethodPinStatus | null>(null)
+  const [open, setOpen] = useState(false)
+  const pendingActionRef = useRef<(() => void | Promise<void>) | null>(null)
+
+  const refreshStatus = useCallback(async () => {
+    const next = await adminApi.getPaymentMethodPinStatus()
+    setStatus(next)
+    return next
+  }, [])
+
+  const requirePin = useCallback(
+    async (action: () => void | Promise<void>) => {
+      try {
+        const current = await refreshStatus()
+        if (current.bypass || current.unlocked) {
+          await action()
+          return
+        }
+        pendingActionRef.current = action
+        setOpen(true)
+      } catch (err) {
+        toast.error(errorMessage(err))
+      }
+    },
+    [refreshStatus],
+  )
+
+  const handleVerified = useCallback(async () => {
+    const action = pendingActionRef.current
+    pendingActionRef.current = null
+    if (action) await action()
+  }, [])
+
+  const handleOpenChange = useCallback((nextOpen: boolean) => {
+    setOpen(nextOpen)
+    if (!nextOpen) pendingActionRef.current = null
+  }, [])
+
+  const pinDialog = (
+    <PaymentMethodPinDialog
+      open={open}
+      onOpenChange={handleOpenChange}
+      status={status}
+      onStatusChange={setStatus}
+      onVerified={handleVerified}
+    />
+  )
+
+  return { requirePin, pinDialog, status, refreshStatus }
+}
+
+/**
+ * Kept as a pass-through so any other route importing PaymentMethodPinGuard
+ * continues to compile cleanly.
+ */
+export function PaymentMethodPinGuard({ children }: { children: ReactNode }) {
+  return <>{children}</>
 }

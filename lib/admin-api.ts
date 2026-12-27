@@ -5613,6 +5613,27 @@ async activateService(
       method: 'DELETE',
     })
   }
+
+  // ------------------------------------------
+  // PAYMENT METHOD PIN RESET - /core/auth/payment-method-pin/reset/
+  // ------------------------------------------
+
+  async requestPaymentMethodPinReset(): Promise<{ detail: string; email_hint: string; expires_in: number }> {
+    return this.request('/core/auth/payment-method-pin/reset/request/', {
+      method: 'POST',
+    })
+  }
+
+  async confirmPaymentMethodPinReset(otp: string, pin: string, pinConfirm: string): Promise<PaymentMethodPinStatus> {
+    const status = await this.request<PaymentMethodPinStatus>('/core/auth/payment-method-pin/reset/confirm/', {
+      method: 'POST',
+      body: JSON.stringify({ otp, pin, pin_confirm: pinConfirm }),
+    })
+    if (status?.unlock_token && typeof window !== 'undefined') {
+      sessionStorage.setItem('payment_methods_unlock_token', status.unlock_token)
+    }
+    return status
+  }
 }
 
 // Export singleton instance

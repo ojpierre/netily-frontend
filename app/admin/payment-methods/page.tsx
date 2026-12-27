@@ -16,7 +16,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { InactivityGuard } from "@/components/inactivity-guard"
-import { PaymentMethodPinGuard } from "@/components/payment-method-pin-guard"
+import { usePaymentMethodPinGate } from "@/components/payment-method-pin-guard"
 import {
   Card,
   CardContent,
@@ -98,10 +98,11 @@ function summaryForChannel(kind: ChannelKind, m?: PaymentMethod) {
 // PAGE
 // =============================================================================
 export default function PaymentMethodsPage() {
-  return <InactivityGuard timeoutMinutes={5}><PaymentMethodPinGuard><PaymentMethodsContent /></PaymentMethodPinGuard></InactivityGuard>
+  return <InactivityGuard timeoutMinutes={5}><PaymentMethodsContent /></InactivityGuard>
 }
 
 function PaymentMethodsContent() {
+  const { requirePin, pinDialog } = usePaymentMethodPinGate()
   const { user, country, baseCurrency, localeLoading } = useAdminAuth()
   const isUganda = country === "UG"
   const canManageIotec = !!user && (user.is_superuser || user.role === "admin")
@@ -297,8 +298,8 @@ function PaymentMethodsContent() {
                   <p className="text-xs text-muted-foreground">Settlement: directly to your iotec wallet</p>
                   {iotecError && <div role="alert" className="flex items-center gap-2 text-xs text-destructive"><span>{iotecError}</span><Button size="sm" variant="ghost" onClick={() => void fetchIotec()}>Retry</Button></div>}
                   {canManageIotec ? <div className="flex flex-wrap gap-2 pt-2 border-t">
-                    <Button size="sm" variant="outline" disabled={!!iotecError} onClick={() => setIotecOpen(true)}>{iotecConfig ? "Edit" : "Configure"}</Button>
-                    {iotecConfig && <Button size="sm" variant="secondary" disabled={iotecBusy} onClick={() => void runIotecAction(() => iotecConfig.is_active ? adminApi.toggleIotecConfiguration(iotecConfig.id) : adminApi.activateIotecConfiguration(iotecConfig.id), iotecConfig.is_active ? "Mobile Money deactivated" : "Mobile Money activated")}>{iotecConfig.is_active ? "Deactivate" : "Activate"}</Button>}
+                    <Button size="sm" variant="outline" disabled={!!iotecError} onClick={() => void requirePin(() => setIotecOpen(true))}>{iotecConfig ? "Edit" : "Configure"}</Button>
+                    {iotecConfig && <Button size="sm" variant="secondary" disabled={iotecBusy} onClick={() => void requirePin(() => runIotecAction(() => iotecConfig.is_active ? adminApi.toggleIotecConfiguration(iotecConfig.id) : adminApi.activateIotecConfiguration(iotecConfig.id), iotecConfig.is_active ? "Mobile Money deactivated" : "Mobile Money activated"))}>{iotecConfig.is_active ? "Deactivate" : "Activate"}</Button>}
                   </div> : <p className="text-xs text-muted-foreground">Only tenant administrators can manage this gateway.</p>}
                 </CardContent>
               </Card>
@@ -312,8 +313,8 @@ function PaymentMethodsContent() {
               active={!!bankMethod?.is_active}
               busy={busyId === bankMethod?.id}
               footNote={bankMethod ? "Instant" : "Not configured"}
-              onConfigure={() => setChannelDialog("bank")}
-              onActivate={bankMethod ? () => handleActivate(bankMethod) : undefined}
+              onConfigure={() => void requirePin(() => setChannelDialog("bank"))}
+              onActivate={bankMethod ? () => void requirePin(() => handleActivate(bankMethod)) : undefined}
               iconColor="text-primary"
               iconBg="bg-primary/10"
             />
@@ -327,8 +328,8 @@ function PaymentMethodsContent() {
               active={!!tillMethod?.is_active}
               busy={busyId === tillMethod?.id}
               footNote={tillMethod ? "Settlement: instant" : "Not configured"}
-              onConfigure={() => setChannelDialog("till")}
-              onActivate={tillMethod ? () => handleActivate(tillMethod) : undefined}
+              onConfigure={() => void requirePin(() => setChannelDialog("till"))}
+              onActivate={tillMethod ? () => void requirePin(() => handleActivate(tillMethod)) : undefined}
               iconColor="text-emerald-600"
               iconBg="bg-emerald-50 dark:bg-emerald-950/30"
             />
@@ -342,8 +343,8 @@ function PaymentMethodsContent() {
               active={!!paybillMethod?.is_active}
               busy={busyId === paybillMethod?.id}
               footNote={paybillMethod ? "Settlement: instant" : "Not configured"}
-              onConfigure={() => setChannelDialog("paybill")}
-              onActivate={paybillMethod ? () => handleActivate(paybillMethod) : undefined}
+              onConfigure={() => void requirePin(() => setChannelDialog("paybill"))}
+              onActivate={paybillMethod ? () => void requirePin(() => handleActivate(paybillMethod)) : undefined}
               iconColor="text-emerald-600"
               iconBg="bg-emerald-50 dark:bg-emerald-950/30"
             />
@@ -356,7 +357,7 @@ function PaymentMethodsContent() {
               configured={darajaMethods.length > 0}
               active={!!activeDaraja}
               footNote="Instant · powers hotspot & PPPoE STK"
-              onConfigure={() => setDarajaOpen(true)}
+              onConfigure={() => void requirePin(() => setDarajaOpen(true))}
               iconColor="text-violet-600"
               iconBg="bg-violet-50 dark:bg-violet-950/30"
               onboardingTarget="payment-methods-daraja-card"
@@ -369,13 +370,15 @@ function PaymentMethodsContent() {
               configured={kopoConfigured}
               active={false}
               footNote="Coming soon to checkout"
-              onConfigure={() => setKopoOpen(true)}
+              onConfigure={() => void requirePin(() => setKopoOpen(true))}
               iconColor="text-amber-600"
               iconBg="bg-amber-50 dark:bg-amber-950/30"
             />
             </>}
           </div>
         </div>
+
+        {pinDialog}
 
         {isUganda && canManageIotec && <IotecSettingsDialog open={iotecOpen} onOpenChange={setIotecOpen} config={iotecConfig} onChanged={refreshPaymentData} />}
 
