@@ -1,7 +1,7 @@
 "use client"
 
 // Live Preview for the portal themes with their own layouts (18 Bubbles, 19 Aurora
-// Spotlight, 20 Boarding Pass, 21 Chat, 22 Vending, 23 Advent Calendar). It renders the same plan components the real portal
+// Spotlight, 20 Boarding Pass, 21 Chat, 22 Vending, 23 Advent Calendar, 26 Resolutions). It renders the same plan components the real portal
 // uses, with sample plans, so what the admin sees here is what customers get.
 
 import { useState } from "react"
@@ -13,9 +13,11 @@ import BoardingPassPlans from "@/app/hotspot/[router_id]/BoardingPassPlans"
 import ChatPlans from "@/app/hotspot/[router_id]/ChatPlans"
 import VendingPlans from "@/app/hotspot/[router_id]/VendingPlans"
 import AdventPlans from "@/app/hotspot/[router_id]/AdventPlans"
+import ResolutionPlans from "@/app/hotspot/[router_id]/ResolutionPlans"
+import NewYearGreeting from "@/app/hotspot/[router_id]/NewYearGreeting"
 import { bubblesSans } from "@/app/hotspot/[router_id]/bubbles-fonts"
 
-export const SIGNATURE_TEMPLATE_IDS = [18, 19, 20, 21, 22, 23]
+export const SIGNATURE_TEMPLATE_IDS = [18, 19, 20, 21, 22, 23, 26]
 
 function samplePlan(id: string, name: string, duration: string, price: number, speed: number, data: string | null, popular = false): HotspotPlan {
   return {
@@ -153,6 +155,29 @@ export function SignaturePortalPreview({
                 </p>
               )}
               <AdventPlans plans={SAMPLE_PLANS} formatPrice={formatPrice} hideSpeed={hidePlanSpeed} onPay={pick} />
+            </div>
+          )}
+
+          {templateId === 26 && (
+            <div className="relative min-h-full overflow-hidden bg-gradient-to-b from-[#ffe3cf] via-[#fff3e6] to-[#fde4e8] px-3 pb-8 pt-5">
+              <div aria-hidden="true" className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,214,150,0.75)_0_14%,rgba(255,180,140,0.3)_30%,transparent_62%)]" />
+              <div className="relative mb-4 text-center">
+                {logo}
+                <div className="mt-1">
+                  <NewYearGreeting tone="dawn" />
+                </div>
+                <p className="text-xl font-bold text-[#1f2a44]">{displayName}</p>
+                {supportPhone && <p className="mt-1 text-xs text-[#5b6478]">{supportPhone}</p>}
+              </div>
+              {announcementText && (
+                <p className="relative mb-4 rounded-lg border border-[#f0dcc8] bg-white/80 px-3 py-2 text-xs text-[#1f2a44]">
+                  <Megaphone className="mr-1 inline h-3 w-3 text-[#c2410c]" />
+                  {announcementText}
+                </p>
+              )}
+              <div className="relative">
+                <ResolutionPlans plans={SAMPLE_PLANS} formatPrice={formatPrice} hideSpeed={hidePlanSpeed} onPay={pick} />
+              </div>
             </div>
           )}
 

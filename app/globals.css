@@ -2713,7 +2713,7 @@ html:not(.dark) .public-site th {
 
 /* Shell base wash. isolation lets the z-index:-1 backdrop sit above the
    shell background but below every page element. */
-:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"]) .netily-admin-shell {
+:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"], [data-theme="midnight-fireworks"], [data-theme="confetti-dawn"]) .netily-admin-shell {
   isolation: isolate;
 }
 
@@ -2940,7 +2940,7 @@ html:not(.dark) .public-site th {
 }
 
 /* ── Spinners (every Loader2 / Spinner across the app) ─────────── */
-:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"]) .lucide-loader-circle.animate-spin > * {
+:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"], [data-theme="midnight-fireworks"], [data-theme="confetti-dawn"]) .lucide-loader-circle.animate-spin > * {
   visibility: hidden;
 }
 
@@ -3013,7 +3013,7 @@ html:not(.dark) .public-site th {
 }
 
 /* ── Skeletons: a themed sweep instead of a pulse ──────────────── */
-:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"]) [data-slot="skeleton"] {
+:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"], [data-theme="midnight-fireworks"], [data-theme="confetti-dawn"]) [data-slot="skeleton"] {
   background-color: var(--muted);
   background-image: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--nm-sweep, var(--primary)) 24%, transparent) 50%, transparent 70%);
   background-size: 220% 100%;
@@ -3028,7 +3028,7 @@ html:not(.dark) .public-site th {
 }
 
 /* ── Header carrier line ───────────────────────────────────────── */
-:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"]) .netily-admin-header::after {
+:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"], [data-theme="midnight-fireworks"], [data-theme="confetti-dawn"]) .netily-admin-header::after {
   content: "";
   position: absolute;
   left: 1rem;
@@ -3068,7 +3068,7 @@ html:not(.dark) .public-site th {
 }
 
 /* ── Active menu item: a slow sheen across the pill ────────────── */
-:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"]) .nav-active-pill {
+:is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"], [data-theme="midnight-fireworks"], [data-theme="confetti-dawn"]) .nav-active-pill {
   background-image: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.26) 50%, transparent 65%);
   background-size: 250% 100%;
   background-repeat: no-repeat;
@@ -3103,7 +3103,7 @@ html[data-motion="paused"] .netily-admin-header::after {
   .nm-packet {
     display: none;
   }
-  :is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"]) [data-slot="skeleton"] {
+  :is([data-theme="fibre-pulse"], [data-theme="airwave"], [data-theme="packet-flow"], [data-theme="evergreen"], [data-theme="fairy-lights"], [data-theme="gnome-village"], [data-theme="sleigh-ride"], [data-theme="midnight-fireworks"], [data-theme="confetti-dawn"]) [data-slot="skeleton"] {
     animation: none;
     background-image: none;
   }
@@ -3977,4 +3977,512 @@ html[data-motion="paused"] .netily-admin-header::after {
   .nm-heart, .nm-smoke { display: none; }
   .nm-sleigh-track { transform: translate3d(calc(50cqw - 50%), 3cqh, 0) rotate(-5deg); }
   .nm-trail { opacity: 0.7; }
+}
+
+
+/* ════════════════════════════════════════════════════════════════
+   NEW YEAR MOTION THEMES — Midnight Fireworks, Confetti Dawn
+   Same contract as the other motion themes (background, spinner,
+   skeleton, header line, active menu sheen).
+   Midnight Fireworks: bursts blooming over a city skyline, a sparkler
+   spinner and a burning fuse under the header. Midnight indigo and
+   champagne gold; in dark mode gold becomes the primary.
+   Confetti Dawn: the first sunrise of the year behind soft hills with
+   tumbling confetti, a countdown-clock spinner and a confetti ribbon
+   under the header. Coral, gold and teal.
+   Chart colours are spread in both hue and lightness so neighbouring
+   series stay apart for colour-blind readers too.
+   ════════════════════════════════════════════════════════════════ */
+
+[data-theme="midnight-fireworks"] {
+  --background: oklch(0.975 0.01 85);
+  --foreground: oklch(0.2 0.045 275);
+  --card: oklch(0.995 0.005 85);
+  --card-foreground: oklch(0.2 0.045 275);
+  --popover: oklch(0.995 0.005 85);
+  --popover-foreground: oklch(0.2 0.045 275);
+  --secondary: oklch(0.945 0.018 280);
+  --secondary-foreground: oklch(0.22 0.05 275);
+  --muted: oklch(0.94 0.014 280);
+  --muted-foreground: oklch(0.47 0.035 275);
+  --border: oklch(0.885 0.02 280);
+  --input: oklch(0.955 0.012 280);
+  --primary: oklch(0.42 0.15 278);
+  --primary-foreground: oklch(0.99 0.005 85);
+  --accent: oklch(0.8 0.13 82);
+  --accent-foreground: oklch(0.22 0.05 275);
+  --ring: oklch(0.42 0.15 278);
+  --chart-1: oklch(0.45 0.16 278);
+  --chart-2: oklch(0.74 0.14 78);
+  --chart-3: oklch(0.58 0.2 355);
+  --chart-4: oklch(0.6 0.1 190);
+  --chart-5: oklch(0.36 0.08 300);
+  --sidebar: oklch(0.19 0.05 278);
+  --sidebar-foreground: oklch(0.94 0.012 85);
+  --sidebar-primary: oklch(0.82 0.13 82);
+  --sidebar-primary-foreground: oklch(0.2 0.05 278);
+  --sidebar-accent: oklch(0.26 0.055 278);
+  --sidebar-accent-foreground: oklch(0.94 0.012 85);
+  --sidebar-border: oklch(0.31 0.05 278);
+  --sidebar-ring: oklch(0.82 0.13 82);
+  --nm-b0: oklch(0.7 0.15 75);
+  --nm-b1: oklch(0.6 0.2 355);
+  --nm-b2: oklch(0.58 0.11 195);
+  --nm-b3: oklch(0.5 0.16 278);
+  --nm-star: oklch(0.55 0.08 278 / 0.5);
+  --nm-sky-front: oklch(0.885 0.024 280);
+  --nm-sky-back: oklch(0.93 0.016 280);
+  --nm-window: oklch(0.8 0.13 82);
+  --nm-beacon: oklch(0.6 0.2 25);
+}
+
+[data-theme="midnight-fireworks"].dark,
+.dark[data-theme="midnight-fireworks"],
+.dark [data-theme="midnight-fireworks"] {
+  --background: oklch(0.135 0.04 278);
+  --foreground: oklch(0.95 0.015 85);
+  --card: oklch(0.18 0.045 278);
+  --card-foreground: oklch(0.95 0.015 85);
+  --popover: oklch(0.18 0.045 278);
+  --popover-foreground: oklch(0.95 0.015 85);
+  --secondary: oklch(0.23 0.045 278);
+  --secondary-foreground: oklch(0.95 0.015 85);
+  --muted: oklch(0.25 0.04 278);
+  --muted-foreground: oklch(0.74 0.03 270);
+  --border: oklch(0.3 0.05 278);
+  --input: oklch(0.21 0.045 278);
+  --primary: oklch(0.82 0.13 82);
+  --primary-foreground: oklch(0.18 0.05 278);
+  --accent: oklch(0.7 0.18 350);
+  --accent-foreground: oklch(0.15 0.04 278);
+  --ring: oklch(0.82 0.13 82);
+  --chart-1: oklch(0.8 0.13 82);
+  --chart-2: oklch(0.66 0.2 355);
+  --chart-3: oklch(0.72 0.11 190);
+  --chart-4: oklch(0.6 0.15 278);
+  --chart-5: oklch(0.88 0.05 250);
+  --sidebar: oklch(0.105 0.035 278);
+  --sidebar-foreground: oklch(0.95 0.015 85);
+  --sidebar-primary: oklch(0.82 0.13 82);
+  --sidebar-primary-foreground: oklch(0.15 0.04 278);
+  --sidebar-accent: oklch(0.2 0.045 278);
+  --sidebar-accent-foreground: oklch(0.95 0.015 85);
+  --sidebar-border: oklch(0.27 0.045 278);
+  --sidebar-ring: oklch(0.82 0.13 82);
+  --nm-b0: oklch(0.86 0.14 85);
+  --nm-b1: oklch(0.72 0.19 355);
+  --nm-b2: oklch(0.8 0.12 190);
+  --nm-b3: oklch(0.95 0.04 90);
+  --nm-star: oklch(1 0 0 / 0.7);
+  --nm-sky-front: oklch(0.1 0.03 278);
+  --nm-sky-back: oklch(0.165 0.04 278);
+  --nm-window: oklch(0.82 0.13 80);
+  --nm-beacon: oklch(0.65 0.21 25);
+}
+
+[data-theme="confetti-dawn"] {
+  --background: oklch(0.978 0.014 60);
+  --foreground: oklch(0.24 0.04 30);
+  --card: oklch(0.997 0.006 60);
+  --card-foreground: oklch(0.24 0.04 30);
+  --popover: oklch(0.997 0.006 60);
+  --popover-foreground: oklch(0.24 0.04 30);
+  --secondary: oklch(0.95 0.025 55);
+  --secondary-foreground: oklch(0.26 0.045 30);
+  --muted: oklch(0.945 0.022 55);
+  --muted-foreground: oklch(0.49 0.04 40);
+  --border: oklch(0.895 0.03 55);
+  --input: oklch(0.96 0.018 55);
+  --primary: oklch(0.54 0.17 35);
+  --primary-foreground: oklch(0.99 0.006 60);
+  --accent: oklch(0.7 0.11 190);
+  --accent-foreground: oklch(0.18 0.04 200);
+  --ring: oklch(0.54 0.17 35);
+  --chart-1: oklch(0.58 0.17 35);
+  --chart-2: oklch(0.56 0.1 190);
+  --chart-3: oklch(0.77 0.14 80);
+  --chart-4: oklch(0.42 0.13 330);
+  --chart-5: oklch(0.7 0.1 245);
+  --sidebar: oklch(0.23 0.045 20);
+  --sidebar-foreground: oklch(0.95 0.015 60);
+  --sidebar-primary: oklch(0.74 0.15 45);
+  --sidebar-primary-foreground: oklch(0.18 0.04 25);
+  --sidebar-accent: oklch(0.3 0.05 20);
+  --sidebar-accent-foreground: oklch(0.95 0.015 60);
+  --sidebar-border: oklch(0.34 0.05 20);
+  --sidebar-ring: oklch(0.74 0.15 45);
+  --nm-c0: oklch(0.64 0.17 35);
+  --nm-c1: oklch(0.8 0.14 82);
+  --nm-c2: oklch(0.64 0.11 190);
+  --nm-c3: oklch(0.5 0.14 330);
+  --nm-c4: oklch(0.7 0.11 245);
+  --nm-horizon: oklch(0.93 0.06 70 / 0.8);
+  --nm-sun: oklch(0.9 0.12 80);
+  --nm-sun-glow: oklch(0.86 0.12 55 / 0.55);
+  --nm-hill-1: oklch(0.925 0.035 40);
+  --nm-hill-2: oklch(0.89 0.045 32);
+  --nm-hill-3: oklch(0.855 0.05 25);
+}
+
+[data-theme="confetti-dawn"].dark,
+.dark[data-theme="confetti-dawn"],
+.dark [data-theme="confetti-dawn"] {
+  --background: oklch(0.155 0.035 300);
+  --foreground: oklch(0.95 0.015 60);
+  --card: oklch(0.2 0.04 300);
+  --card-foreground: oklch(0.95 0.015 60);
+  --popover: oklch(0.2 0.04 300);
+  --popover-foreground: oklch(0.95 0.015 60);
+  --secondary: oklch(0.25 0.04 300);
+  --secondary-foreground: oklch(0.95 0.015 60);
+  --muted: oklch(0.27 0.035 300);
+  --muted-foreground: oklch(0.75 0.03 320);
+  --border: oklch(0.32 0.045 300);
+  --input: oklch(0.23 0.04 300);
+  --primary: oklch(0.72 0.15 42);
+  --primary-foreground: oklch(0.16 0.035 300);
+  --accent: oklch(0.76 0.11 190);
+  --accent-foreground: oklch(0.16 0.035 300);
+  --ring: oklch(0.72 0.15 42);
+  --chart-1: oklch(0.7 0.16 40);
+  --chart-2: oklch(0.72 0.11 190);
+  --chart-3: oklch(0.86 0.13 85);
+  --chart-4: oklch(0.6 0.17 320);
+  --chart-5: oklch(0.5 0.12 260);
+  --sidebar: oklch(0.12 0.03 300);
+  --sidebar-foreground: oklch(0.95 0.015 60);
+  --sidebar-primary: oklch(0.72 0.15 42);
+  --sidebar-primary-foreground: oklch(0.16 0.035 300);
+  --sidebar-accent: oklch(0.22 0.04 300);
+  --sidebar-accent-foreground: oklch(0.95 0.015 60);
+  --sidebar-border: oklch(0.29 0.04 300);
+  --sidebar-ring: oklch(0.72 0.15 42);
+  --nm-c0: oklch(0.72 0.16 40);
+  --nm-c1: oklch(0.86 0.13 85);
+  --nm-c2: oklch(0.76 0.11 190);
+  --nm-c3: oklch(0.68 0.17 330);
+  --nm-c4: oklch(0.74 0.11 245);
+  --nm-horizon: oklch(0.42 0.12 35 / 0.5);
+  --nm-sun: oklch(0.8 0.15 60);
+  --nm-sun-glow: oklch(0.6 0.17 35 / 0.45);
+  --nm-hill-1: oklch(0.21 0.04 300);
+  --nm-hill-2: oklch(0.175 0.035 300);
+  --nm-hill-3: oklch(0.14 0.03 300);
+}
+
+/* Shell washes */
+[data-theme="midnight-fireworks"] .netily-admin-shell {
+  background-image:
+    radial-gradient(circle at 82% 6%, oklch(0.93 0.06 85 / 0.55), transparent 26rem),
+    radial-gradient(circle at 12% 2%, oklch(0.92 0.04 278 / 0.45), transparent 28rem),
+    linear-gradient(180deg, oklch(0.958 0.016 280), oklch(0.978 0.008 85) 60%);
+}
+.dark[data-theme="midnight-fireworks"] .netily-admin-shell {
+  background-image:
+    radial-gradient(circle at 80% 4%, oklch(0.45 0.12 300 / 0.25), transparent 30rem),
+    radial-gradient(circle at 14% 0%, oklch(0.4 0.12 278 / 0.3), transparent 30rem),
+    linear-gradient(180deg, oklch(0.105 0.04 280), oklch(0.15 0.045 276));
+}
+[data-theme="confetti-dawn"] .netily-admin-shell {
+  background-image:
+    radial-gradient(circle at 70% 100%, oklch(0.93 0.08 75 / 0.6), transparent 32rem),
+    radial-gradient(circle at 10% 0%, oklch(0.94 0.04 190 / 0.4), transparent 26rem),
+    linear-gradient(180deg, oklch(0.975 0.016 45), oklch(0.97 0.025 70));
+}
+.dark[data-theme="confetti-dawn"] .netily-admin-shell {
+  background-image:
+    radial-gradient(circle at 70% 100%, oklch(0.5 0.15 40 / 0.3), transparent 34rem),
+    radial-gradient(circle at 12% 0%, oklch(0.35 0.08 300 / 0.35), transparent 30rem),
+    linear-gradient(180deg, oklch(0.13 0.035 295), oklch(0.17 0.04 310));
+}
+
+.nm-backdrop[data-nm="midnight-fireworks"] { opacity: 0.85; }
+.dark .nm-backdrop[data-nm="midnight-fireworks"] { opacity: 1; }
+.nm-backdrop[data-nm="confetti-dawn"] { opacity: 0.9; }
+.dark .nm-backdrop[data-nm="confetti-dawn"] { opacity: 1; }
+
+/* Midnight Fireworks: stars, bursts and the skyline */
+.nm-ny-stars {
+  position: absolute;
+  inset: 0 0 35% 0;
+  background-image:
+    radial-gradient(1.2px 1.2px at 7% 22%, var(--nm-star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 19% 9%, var(--nm-star) 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 31% 30%, var(--nm-star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 46% 14%, var(--nm-star) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 58% 34%, var(--nm-star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 69% 7%, var(--nm-star) 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 81% 26%, var(--nm-star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 93% 12%, var(--nm-star) 50%, transparent 51%),
+    radial-gradient(1px 1px at 38% 48%, var(--nm-star) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 74% 52%, var(--nm-star) 50%, transparent 51%);
+  animation: nm-ny-twinkle 7s ease-in-out infinite alternate;
+}
+@keyframes nm-ny-twinkle {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+.nm-burst {
+  --nm-c: var(--nm-b0);
+  position: absolute;
+  width: var(--nm-size);
+  height: var(--nm-size);
+  translate: -50% -50%;
+}
+.nm-burst[data-tone="1"] { --nm-c: var(--nm-b1); }
+.nm-burst[data-tone="2"] { --nm-c: var(--nm-b2); }
+.nm-burst[data-tone="3"] { --nm-c: var(--nm-b3); }
+.nm-burst-bloom,
+.nm-burst-glitter {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: 0;
+}
+.nm-burst-rays,
+.nm-burst-glow {
+  fill: none;
+  stroke: var(--nm-c);
+  stroke-linecap: round;
+}
+.nm-burst-rays { stroke-width: 0.045; }
+.nm-burst-glow { stroke-width: 0.15; opacity: 0.22; }
+.nm-burst-glitter circle { fill: var(--nm-c); }
+.nm-burst-trail {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2px;
+  height: 26cqh;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: linear-gradient(var(--nm-c), transparent);
+  transform-origin: 50% 0;
+  opacity: 0;
+}
+.nm-burst-trail { animation: nm-burst-trail var(--nm-dur) ease-out var(--nm-delay) infinite; }
+.nm-burst-bloom { animation: nm-burst-bloom var(--nm-dur) cubic-bezier(0.15, 0.7, 0.3, 1) var(--nm-delay) infinite; }
+.nm-burst-glitter { animation: nm-burst-glitter var(--nm-dur) ease-out var(--nm-delay) infinite; }
+@keyframes nm-burst-trail {
+  0% { opacity: 0; transform: translateY(24cqh) scaleY(0.3); }
+  3% { opacity: 0.85; }
+  13% { opacity: 0.7; transform: translateY(0) scaleY(1); }
+  17%, 100% { opacity: 0; transform: translateY(0) scaleY(0.1); }
+}
+@keyframes nm-burst-bloom {
+  0%, 14% { opacity: 0; transform: scale(0.08); }
+  17% { opacity: 1; }
+  42% { opacity: 0.95; transform: scale(1); }
+  60%, 100% { opacity: 0; transform: scale(1.06); }
+}
+@keyframes nm-burst-glitter {
+  0%, 36% { opacity: 0; transform: translateY(0) scale(1); }
+  44% { opacity: 1; }
+  50% { opacity: 0.35; }
+  56% { opacity: 0.9; }
+  76%, 100% { opacity: 0; transform: translateY(7%) scale(1.1); }
+}
+.nm-skyline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 22vh;
+  min-height: 120px;
+}
+.nm-skyline-back { fill: var(--nm-sky-back); }
+.nm-skyline-front { fill: var(--nm-sky-front); }
+.nm-sky-window { fill: var(--nm-window); opacity: 0.8; }
+.nm-sky-window-blink { animation: nm-ny-window 8s ease-in-out var(--nm-delay) infinite; }
+.nm-sky-aerial { stroke: var(--nm-sky-front); stroke-width: 1.2; }
+.nm-sky-beacon { fill: var(--nm-beacon); animation: nm-ny-beacon 2.6s steps(2, jump-none) var(--nm-delay) infinite; }
+@keyframes nm-ny-window {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 0.12; }
+}
+@keyframes nm-ny-beacon {
+  0%, 45% { opacity: 1; }
+  55%, 100% { opacity: 0.2; }
+}
+.nm-backdrop--contained .nm-burst {
+  width: calc(var(--nm-size) * 0.42);
+  height: calc(var(--nm-size) * 0.42);
+}
+.nm-backdrop--contained .nm-skyline { height: 38%; min-height: 0; }
+
+/* Confetti Dawn: sky, rising sun, hills, streamers and confetti */
+.nm-dawn-sky {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 45%, var(--nm-horizon) 100%);
+}
+.nm-dawn-sun {
+  position: absolute;
+  left: 72%;
+  bottom: 8vh;
+  width: 34vmax;
+  height: 34vmax;
+  translate: -50% 50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--nm-sun) 0 19%, var(--nm-sun-glow) 21%, transparent 64%);
+  animation: nm-dawn-rise 28s ease-in-out infinite alternate;
+}
+@keyframes nm-dawn-rise {
+  from { transform: translateY(10%) scale(0.96); }
+  to { transform: translateY(-6%) scale(1.04); }
+}
+.nm-dawn-hills {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 20vh;
+  min-height: 110px;
+}
+.nm-hill-back { fill: var(--nm-hill-1); }
+.nm-hill-mid { fill: var(--nm-hill-2); }
+.nm-hill-front { fill: var(--nm-hill-3); }
+.nm-streamers {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 3.5rem; /* just below the admin header */
+  width: 100%;
+  height: 12vh;
+  min-height: 64px;
+  overflow: visible;
+}
+.nm-streamer {
+  --nm-c: var(--nm-c0);
+  fill: none;
+  stroke: var(--nm-c);
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: 0.75;
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: nm-streamer-sway 7s ease-in-out infinite alternate;
+}
+.nm-streamer-thin { stroke-width: 2.5; opacity: 0.6; animation-duration: 9s; animation-delay: -3s; }
+.nm-streamer[data-tone="1"] { --nm-c: var(--nm-c1); }
+.nm-streamer[data-tone="2"] { --nm-c: var(--nm-c2); }
+.nm-streamer[data-tone="3"] { --nm-c: var(--nm-c3); }
+@keyframes nm-streamer-sway {
+  from { transform: translateY(-2px) skewX(-3deg); }
+  to { transform: translateY(5px) skewX(3deg); }
+}
+.nm-confetti-field { position: absolute; inset: 0; }
+.nm-confetti {
+  --nm-c: var(--nm-c0);
+  position: absolute;
+  top: -5%;
+  border-radius: 1px;
+  background: var(--nm-c);
+  opacity: 0.85;
+  will-change: transform;
+  animation: nm-confetti-fall var(--nm-dur) linear var(--nm-delay) infinite;
+}
+.nm-confetti[data-shape="dot"] { border-radius: 50%; }
+.nm-confetti[data-tone="1"] { --nm-c: var(--nm-c1); }
+.nm-confetti[data-tone="2"] { --nm-c: var(--nm-c2); }
+.nm-confetti[data-tone="3"] { --nm-c: var(--nm-c3); }
+.nm-confetti[data-tone="4"] { --nm-c: var(--nm-c4); }
+.nm-confetti-far .nm-confetti { opacity: 0.45; }
+@keyframes nm-confetti-fall {
+  from { transform: translate3d(0, 0, 0) rotate3d(1, 0.35, 0.2, 0turn); }
+  to { transform: translate3d(var(--nm-drift), 112cqh, 0) rotate3d(1, 0.35, 0.2, calc(var(--nm-spin) * 1turn)); }
+}
+.nm-backdrop--contained .nm-dawn-sun { width: 60%; height: auto; aspect-ratio: 1; bottom: 14%; }
+.nm-backdrop--contained .nm-dawn-hills { height: 34%; min-height: 0; }
+.nm-backdrop--contained .nm-streamers { top: 0; height: 24%; min-height: 0; }
+
+/* Spinners */
+/* Midnight Fireworks: a sparkler, rays turning round a bright core */
+@keyframes nm-sparkle {
+  from { scale: 0.84; opacity: 0.8; }
+  to { scale: 1; opacity: 1; }
+}
+[data-theme="midnight-fireworks"] .lucide-loader-circle.animate-spin {
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, currentColor 0 18%, transparent 24%),
+    repeating-conic-gradient(currentColor 0 5deg, transparent 5deg 30deg);
+  -webkit-mask: radial-gradient(closest-side, #000 0 24%, transparent 26% 38%, #000 40% 96%, transparent 100%);
+  mask: radial-gradient(closest-side, #000 0 24%, transparent 26% 38%, #000 40% 96%, transparent 100%);
+  animation:
+    spin 1.8s linear infinite,
+    nm-sparkle 0.45s ease-in-out infinite alternate;
+}
+/* Confetti Dawn: a countdown clock, its face filling as the hand sweeps round */
+@property --nm-clock {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+[data-theme="confetti-dawn"] .lucide-loader-circle.animate-spin {
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, currentColor 0 12%, transparent 15%),
+    conic-gradient(color-mix(in oklab, currentColor 38%, transparent) var(--nm-clock), transparent 0);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  animation: nm-clock 1.4s linear infinite;
+}
+@keyframes nm-clock {
+  from { --nm-clock: 0deg; }
+  to { --nm-clock: 360deg; }
+}
+
+/* Skeleton sweeps */
+[data-theme="midnight-fireworks"] [data-slot="skeleton"] { --nm-sweep: var(--accent); }
+[data-theme="confetti-dawn"] [data-slot="skeleton"] { --nm-sweep: var(--primary); }
+
+/* Header lines */
+/* Midnight Fireworks: a lit fuse, the spark running ahead of a gold line */
+[data-theme="midnight-fireworks"] .netily-admin-header::after {
+  bottom: -3px;
+  height: 6px;
+  background:
+    radial-gradient(circle, white 0 1.4px, var(--accent) 2.4px, transparent 3.4px) no-repeat,
+    linear-gradient(90deg, color-mix(in oklab, var(--primary) 70%, transparent), var(--accent)) no-repeat,
+    repeating-linear-gradient(90deg, color-mix(in oklab, var(--primary) 30%, transparent) 0 3px, transparent 3px 6px) no-repeat;
+  background-size: 8px 6px, 0% 2px, 100% 1px;
+  background-position: 0% 50%, 0 50%, 0 50%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  animation: nm-fuse 7s ease-in infinite;
+}
+@keyframes nm-fuse {
+  0% { background-size: 8px 6px, 0% 2px, 100% 1px; background-position: 0% 50%, 0 50%, 0 50%; opacity: 1; }
+  82% { background-size: 8px 6px, 100% 2px, 100% 1px; background-position: 100% 50%, 0 50%, 0 50%; opacity: 1; }
+  100% { background-size: 8px 6px, 100% 2px, 100% 1px; background-position: 100% 50%, 0 50%, 0 50%; opacity: 0; }
+}
+/* Confetti Dawn: a ribbon of confetti pieces marching along */
+[data-theme="confetti-dawn"] .netily-admin-header::after {
+  height: 3px;
+  background: repeating-linear-gradient(90deg,
+    var(--nm-c0) 0 8px, transparent 8px 13px,
+    var(--nm-c1) 13px 18px, transparent 18px 24px,
+    var(--nm-c2) 24px 32px, transparent 32px 37px,
+    var(--nm-c3) 37px 41px, transparent 41px 48px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  opacity: 0.85;
+  animation: nm-confetti-ribbon 2.4s linear infinite;
+}
+@keyframes nm-confetti-ribbon {
+  to { background-position: 48px 0; }
+}
+
+/* Reduced motion: a still, readable picture */
+@media (prefers-reduced-motion: reduce) {
+  .nm-burst-bloom { opacity: 0.55; transform: none; }
+  .nm-burst:nth-child(odd) .nm-burst-bloom { opacity: 0; }
+  .nm-burst-trail, .nm-burst-glitter { display: none; }
+  .nm-confetti { top: var(--nm-still, 30%); transform: rotate(28deg); }
+  .nm-dawn-sun { transform: none; }
+  [data-theme="midnight-fireworks"] .lucide-loader-circle.animate-spin { animation: spin 1.8s linear infinite; }
 }

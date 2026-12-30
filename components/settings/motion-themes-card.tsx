@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { CalendarClock, CheckCircle, Gift, Loader2, Sparkles } from "lucide-react"
+import { CalendarClock, CheckCircle, Gift, Loader2, PartyPopper, Sparkles } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -16,6 +16,8 @@ import {
   formatScheduleDate,
   scheduleState,
   seasonalPresets,
+  newYearFor,
+  type Season,
   type SeasonalPresetId,
   type SeasonalSchedule,
 } from "@/lib/seasonal-schedule"
@@ -69,7 +71,46 @@ function MotionThemePreview({ value }: { value: (typeof MOTION_THEMES)[number]["
 type MotionThemeItem = (typeof MOTION_THEMES)[number]
 
 const CORE_THEMES = MOTION_THEMES.filter((theme) => !theme.season)
-const CHRISTMAS_THEMES = MOTION_THEMES.filter((theme) => theme.season === "christmas")
+const seasonOf = (theme?: string | null): Season | undefined => MOTION_THEMES.find((t) => t.value === theme)?.season
+
+/** Copy and decoration for each seasonal collection. */
+const SEASONS: Record<Season, {
+  title: string
+  tag: string
+  description: (usual: string) => string
+  defaultPreset: SeasonalPresetId
+  icon: typeof Gift
+  /** Decorative strip along the top edge of the card. */
+  edge: string
+  tint: string
+  ink: string
+  empty: string
+}> = {
+  christmas: {
+    title: "Christmas Collection",
+    tag: "Seasonal",
+    description: (usual) => `Dress your dashboard for the holidays. Pick a theme and how long it should run; when it ends, your usual theme (${usual}) comes back on its own.`,
+    defaultPreset: "holiday-season",
+    icon: Gift,
+    // a little garland of bulbs
+    edge: "bg-[radial-gradient(circle_at_9px_4px,oklch(0.62_0.22_25)_0_2.5px,transparent_3px),radial-gradient(circle_at_27px_4px,oklch(0.84_0.15_85)_0_2.5px,transparent_3px),radial-gradient(circle_at_45px_4px,oklch(0.64_0.16_150)_0_2.5px,transparent_3px),radial-gradient(circle_at_63px_4px,oklch(0.68_0.15_245)_0_2.5px,transparent_3px)] bg-size-[72px_8px]",
+    tint: "bg-[oklch(0.56_0.19_25/0.12)]",
+    ink: "text-[oklch(0.52_0.19_25)] dark:text-[oklch(0.7_0.17_25)]",
+    empty: "No Christmas theme yet.",
+  },
+  "new-year": {
+    title: "New Year Collection",
+    tag: "New",
+    description: (usual) => `See the new year in. Pick a theme and the nights it should run; afterwards your usual theme (${usual}) comes back on its own.`,
+    defaultPreset: "new-year-week",
+    icon: PartyPopper,
+    // a strip of confetti: gold, rose, teal and indigo pieces
+    edge: "bg-[linear-gradient(90deg,oklch(0.8_0.14_85)_0_10px,transparent_10px_18px,oklch(0.66_0.19_350)_18px_24px,transparent_24px_34px,oklch(0.68_0.12_190)_34px_44px,transparent_44px_52px,oklch(0.5_0.16_275)_52px_58px,transparent_58px_72px)] bg-size-[72px_4px] bg-repeat-x",
+    tint: "bg-[oklch(0.6_0.14_85/0.14)]",
+    ink: "text-[oklch(0.5_0.12_75)] dark:text-[oklch(0.84_0.13_85)]",
+    empty: "No New Year theme yet.",
+  },
+}
 
 function useChooseTheme(pausedHint: string) {
   const { colorTheme, setColorTheme, motionPaused } = useColorTheme()
@@ -153,16 +194,34 @@ function StepLabel({ n, children }: { n: number; children: React.ReactNode }) {
   )
 }
 
-/** Seasonal collection: the Christmas motion themes, each run on a schedule. */
 export function ChristmasThemesCard() {
-  const { colorTheme, baseTheme, seasonalSchedule, setSeasonalSchedule, today, motionPaused } = useColorTheme()
+  return <SeasonalThemesCard season="christmas" />
+}
+
+export function NewYearThemesCard() {
+  return <SeasonalThemesCard season="new-year" />
+}
+
+/**
+ * A seasonal collection (Christmas or New Year): its motion themes, each run on a schedule.
+ * The dashboard holds one seasonal schedule at a time, so booking a theme here replaces a
+ * theme booked in the other collection.
+ */
+function SeasonalThemesCard({ season }: { season: Season }) {
+  const { baseTheme, seasonalSchedule: anySchedule, setSeasonalSchedule, today, motionPaused } = useColorTheme()
+  const cfg = SEASONS[season]
+  const themes = useMemo(() => MOTION_THEMES.filter((theme) => theme.season === season), [season])
+  // This card manages only its own season's schedule; the other season's booking is shown as a note.
+  const seasonalSchedule = anySchedule && seasonOf(anySchedule.theme) === season ? anySchedule : null
+  const otherBooking = anySchedule && !seasonalSchedule ? anySchedule : null
   const now = useMemo(() => new Date(`${today}T12:00:00`), [today])
-  const presets = useMemo(() => seasonalPresets(now), [now])
-  const presetIds = presets.map((p) => p.id)
+  const presets = useMemo(() => seasonalPresets(now, season), [now, season])
+  const presetIds: SeasonalPresetId[] = presets.map((p) => p.id)
+  const fallbackPreset: SeasonalPresetId = presetIds.includes(cfg.defaultPreset) ? cfg.defaultPreset : presets[0]?.id ?? "open"
 
   const savedPreset = seasonalSchedule?.preset
   const [choice, setChoice] = useState<PresetChoice>(() =>
-    savedPreset && (savedPreset === "custom" || presetIds.includes(savedPreset)) ? savedPreset : "holiday-season",
+    savedPreset && (savedPreset === "custom" || presetIds.includes(savedPreset)) ? savedPreset : fallbackPreset,
   )
   const [customStart, setCustomStart] = useState(seasonalSchedule?.start ?? today)
   const [customEnd, setCustomEnd] = useState(seasonalSchedule?.end ?? "")
@@ -199,9 +258,9 @@ export function ChristmasThemesCard() {
   }
 
   const chooseTheme = (value: MotionThemeItem["value"]) => {
-    const dates = windowFor(choice) ?? windowFor("holiday-season")!
+    const dates = windowFor(choice) ?? windowFor(fallbackPreset)!
     if (seasonalSchedule?.theme === value && seasonalSchedule.start === dates.start && seasonalSchedule.end === dates.end) return
-    const next: SeasonalSchedule = { theme: value, ...dates, preset: windowFor(choice) ? choice : "holiday-season" }
+    const next: SeasonalSchedule = { theme: value, ...dates, preset: windowFor(choice) ? choice : fallbackPreset }
     setSeasonalSchedule(next)
     announce(next, "on")
   }
@@ -241,33 +300,33 @@ export function ChristmasThemesCard() {
 
   return (
     <Card className="relative overflow-hidden">
-      {/* a little garland of bulbs along the top edge */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-2 bg-[radial-gradient(circle_at_9px_4px,oklch(0.62_0.22_25)_0_2.5px,transparent_3px),radial-gradient(circle_at_27px_4px,oklch(0.84_0.15_85)_0_2.5px,transparent_3px),radial-gradient(circle_at_45px_4px,oklch(0.64_0.16_150)_0_2.5px,transparent_3px),radial-gradient(circle_at_63px_4px,oklch(0.68_0.15_245)_0_2.5px,transparent_3px)] bg-size-[72px_8px]"
-      />
+      <div aria-hidden="true" className={cn("pointer-events-none absolute inset-x-0 top-0", season === "christmas" ? "h-2" : "h-1", cfg.edge)} />
       <CardHeader>
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[oklch(0.56_0.19_25/0.12)]">
-            <Gift className="h-5 w-5 text-[oklch(0.52_0.19_25)] dark:text-[oklch(0.7_0.17_25)]" />
+          <div className={cn("flex h-9 w-9 items-center justify-center rounded-xl", cfg.tint)}>
+            <cfg.icon className={cn("h-5 w-5", cfg.ink)} />
           </div>
           <div className="min-w-0">
             <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-              Christmas Collection
-              <span className="rounded-full bg-[oklch(0.56_0.19_25/0.12)] px-2 py-0.5 text-[11px] font-semibold text-[oklch(0.48_0.18_25)] dark:text-[oklch(0.75_0.15_25)]">Seasonal</span>
+              {cfg.title}
+              {season === "new-year" && <span className="font-normal text-muted-foreground">{newYearFor(now)}</span>}
+              <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", cfg.tint, cfg.ink)}>{cfg.tag}</span>
             </CardTitle>
-            <CardDescription>
-              Dress your dashboard for the holidays. Pick a theme and how long it should run; when it ends, your usual theme ({usual}) comes back on its own.
-            </CardDescription>
+            <CardDescription>{cfg.description(usual)}</CardDescription>
           </div>
         </div>
       </CardHeader>
       <CardContent className="space-y-6">
         <div>
           <StepLabel n={1}>Choose a theme</StepLabel>
+          {otherBooking && (
+            <p className="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs leading-5 text-muted-foreground">
+              <strong className="font-semibold text-foreground">{themeLabel(otherBooking.theme)}</strong> is booked{otherBooking.end ? ` until ${formatScheduleDate(otherBooking.end, now)}` : ""}. Picking a theme here replaces it.
+            </p>
+          )}
           <ThemeTiles
-            themes={CHRISTMAS_THEMES}
-            label="Christmas themes"
+            themes={themes}
+            label={`${cfg.title} themes`}
             onChoose={(value) => chooseTheme(value)}
             scheduledTheme={state === "upcoming" ? seasonalSchedule?.theme : null}
           />
@@ -275,7 +334,7 @@ export function ChristmasThemesCard() {
 
         <div>
           <StepLabel n={2}>Choose when it runs</StepLabel>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="When the Christmas theme runs">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label={`When the ${season === "christmas" ? "Christmas" : "New Year"} theme runs`}>
             {presets.map((preset) => (
               <PresetOption
                 key={preset.id}
@@ -284,7 +343,7 @@ export function ChristmasThemesCard() {
                 label={preset.label}
                 range={formatRange(preset.start, preset.end, now)}
                 hint={preset.hint}
-                recommended={preset.id === "holiday-season"}
+                recommended={preset.id === cfg.defaultPreset}
               />
             ))}
             <PresetOption
@@ -299,9 +358,9 @@ export function ChristmasThemesCard() {
           {choice === "custom" && (
             <div className="mt-3 flex flex-col gap-3 rounded-xl border border-border bg-muted/40 p-3 sm:flex-row sm:items-end">
               <div className="grid flex-1 gap-1.5">
-                <Label htmlFor="xmas-start" className="text-xs">Starts</Label>
+                <Label htmlFor={`${season}-start`} className="text-xs">Starts</Label>
                 <Input
-                  id="xmas-start"
+                  id={`${season}-start`}
                   type="date"
                   value={customStart}
                   min={today}
@@ -312,8 +371,8 @@ export function ChristmasThemesCard() {
                 />
               </div>
               <div className="grid flex-1 gap-1.5">
-                <Label htmlFor="xmas-end" className="text-xs">Ends <span className="font-normal text-muted-foreground">(optional)</span></Label>
-                <Input id="xmas-end" type="date" value={customEnd} min={customStart || today} onChange={(e) => setCustomEnd(e.target.value)} />
+                <Label htmlFor={`${season}-end`} className="text-xs">Ends <span className="font-normal text-muted-foreground">(optional)</span></Label>
+                <Input id={`${season}-end`} type="date" value={customEnd} min={customStart || today} onChange={(e) => setCustomEnd(e.target.value)} />
               </div>
               {seasonalSchedule ? (
                 <Button type="button" onClick={applyCustom} disabled={!customValid} className="sm:w-auto">
@@ -360,7 +419,7 @@ export function ChristmasThemesCard() {
                 </>
               ) : (
                 <span className="text-muted-foreground">
-                  No Christmas theme yet. Pick one above and it will run{" "}
+                  {cfg.empty} Pick one above and it will run{" "}
                   {pendingWindow
                     ? pendingWindow.end
                       ? `from ${formatScheduleDate(pendingWindow.start, now)} until ${formatScheduleDate(pendingWindow.end, now)}`

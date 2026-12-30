@@ -2,10 +2,10 @@
 
 // PPPoE Captive Portal: pick the look of the customer portal (login, dashboard, invoices...)
 // that this ISP's PPPoE subscribers use. The choice is stored per tenant.
-// A Christmas theme can be booked for dates; outside them the everyday theme shows.
+// A holiday theme (Christmas or New Year) can be booked for dates; outside them the everyday theme shows.
 
 import { useEffect, useMemo, useState } from "react"
-import { CalendarClock, Check, ExternalLink, Gift, LayoutTemplate, Loader2, Moon, Save, Sun, X } from "lucide-react"
+import { CalendarClock, Check, ExternalLink, Gift, LayoutTemplate, Loader2, Moon, PartyPopper, Save, Sun, X } from "lucide-react"
 import { toast } from "sonner"
 import { adminApi, type CustomerPortalThemeSetting } from "@/lib/admin-api"
 import { safeStorage } from "@/lib/safe-storage"
@@ -15,6 +15,7 @@ import {
   PORTAL_THEME_STORAGE_KEY,
   getPortalTheme,
   normalizePortalTheme,
+  type PortalTheme,
   type PortalThemeId,
   type PortalThemeMode,
 } from "@/lib/customer-portal-themes"
@@ -27,7 +28,7 @@ import {
   type HolidayWindow,
 } from "@/components/settings/holiday-schedule-picker"
 import { formatRange } from "@/lib/seasonal-schedule"
-import type { SeasonalPresetId } from "@/lib/seasonal-schedule"
+import type { Season, SeasonalPresetId } from "@/lib/seasonal-schedule"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -36,7 +37,12 @@ import { cn } from "@/lib/utils"
 type Holiday = { theme: PortalThemeId; window: HolidayWindow } | null
 
 const EVERYDAY = PORTAL_THEMES.filter((t) => !t.season)
-const CHRISTMAS = PORTAL_THEMES.filter((t) => t.season)
+const seasonOfTheme = (t: PortalTheme): Season => (t.season === "New Year" ? "new-year" : "christmas")
+const seasonOfId = (id: PortalThemeId): Season => seasonOfTheme(getPortalTheme(id))
+const HOLIDAY_GROUPS: { season: Season; label: string; themes: PortalTheme[] }[] = [
+  { season: "new-year", label: "New Year", themes: PORTAL_THEMES.filter((t) => t.season === "New Year") },
+  { season: "christmas", label: "Christmas", themes: PORTAL_THEMES.filter((t) => t.season === "Christmas") },
+]
 
 function holidayFromSetting(s: CustomerPortalThemeSetting): Holiday {
   if (!s.customer_portal_holiday_theme || !s.customer_portal_holiday_start) return null
@@ -105,7 +111,7 @@ export default function PppoePortalPage() {
   const handleSave = async () => {
     if (!dirty || saving) return
     if (holiday && holiday.window.end && holiday.window.end < holiday.window.start) {
-      toast.error("The Christmas end date is before its start date")
+      toast.error("The holiday theme ends before it starts. Check the dates.")
       return
     }
     setSaving(true)
@@ -132,8 +138,13 @@ export default function PppoePortalPage() {
     }
   }
 
-  const pickChristmas = (id: PortalThemeId) => {
-    setHoliday((h) => ({ theme: id, window: h?.window ?? defaultHolidayWindow() }))
+  const pickHoliday = (id: PortalThemeId) => {
+    const season = seasonOfId(id)
+    // Keep the chosen dates when switching within a season; a new season starts from its own presets
+    setHoliday((h) => ({
+      theme: id,
+      window: h && seasonOfId(h.theme) === season ? h.window : defaultHolidayWindow(new Date(), season),
+    }))
     setPreviewId(id)
   }
 
@@ -223,17 +234,17 @@ export default function PppoePortalPage() {
             </div>
           </section>
 
-          {/* Christmas collection */}
-          <section aria-labelledby="xmas-heading" className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+          {/* Holiday collection: New Year and Christmas, one booking at a time */}
+          <section aria-labelledby="holiday-heading" className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[oklch(0.56_0.19_25/0.12)]">
-                  <Gift className="h-5 w-5 text-[oklch(0.5_0.19_25)] dark:text-[oklch(0.72_0.16_25)]" aria-hidden="true" />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[oklch(0.6_0.14_85/0.14)]">
+                  <PartyPopper className="h-5 w-5 text-[oklch(0.5_0.12_75)] dark:text-[oklch(0.84_0.13_85)]" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 id="xmas-heading" className="text-base font-semibold">Christmas collection</h2>
+                  <h2 id="holiday-heading" className="text-base font-semibold">Holiday themes</h2>
                   <p className="text-sm text-muted-foreground">
-                    Book a festive theme for the holidays. {getPortalTheme(regular).name} comes back by itself afterwards.
+                    Book a New Year or Christmas theme for dates. {getPortalTheme(regular).name} comes back by itself afterwards.
                   </p>
                 </div>
               </div>
@@ -244,38 +255,46 @@ export default function PppoePortalPage() {
               )}
             </div>
 
-            <div role="radiogroup" aria-label="Christmas themes" className="mt-4 grid grid-cols-2 gap-3 lg:max-w-xl">
-              {CHRISTMAS.map((theme) => {
-                const isSelected = holiday?.theme === theme.id
-                const state = isSelected && holiday ? holidayWindowState(holiday.window) : null
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    onClick={() => pickChristmas(theme.id)}
-                    disabled={loading}
-                    className={cn(
-                      "flex flex-col gap-2 rounded-xl border-2 p-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
-                      isSelected ? "border-primary bg-primary/5" : "border-border hover:border-primary/40",
-                    )}
-                  >
-                    <PortalThemePreview themeId={theme.id} mode={theme.forcedMode || mode} size="sm" />
-                    <span className="flex items-center justify-between gap-2 px-0.5">
-                      <span className="text-sm font-semibold">{theme.name}</span>
-                      {state === "active" ? (
-                        <span className="rounded-full bg-primary px-1.5 py-px text-[10px] font-bold text-primary-foreground">On</span>
-                      ) : state === "upcoming" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-primary/40 px-1.5 py-px text-[10px] font-semibold text-primary">
-                          <CalendarClock className="h-3 w-3" /> Booked
+            {HOLIDAY_GROUPS.map((group) => (
+              <div key={group.season} className="mt-4">
+                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {group.season === "new-year" ? <PartyPopper className="h-3.5 w-3.5" aria-hidden="true" /> : <Gift className="h-3.5 w-3.5" aria-hidden="true" />}
+                  {group.label}
+                </p>
+                <div role="radiogroup" aria-label={`${group.label} themes`} className="grid grid-cols-2 gap-3 lg:max-w-xl">
+                  {group.themes.map((theme) => {
+                    const isSelected = holiday?.theme === theme.id
+                    const state = isSelected && holiday ? holidayWindowState(holiday.window) : null
+                    return (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        onClick={() => pickHoliday(theme.id)}
+                        disabled={loading}
+                        className={cn(
+                          "flex flex-col gap-2 rounded-xl border-2 p-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                          isSelected ? "border-primary bg-primary/5" : "border-border hover:border-primary/40",
+                        )}
+                      >
+                        <PortalThemePreview themeId={theme.id} mode={theme.forcedMode || mode} size="sm" />
+                        <span className="flex items-center justify-between gap-2 px-0.5">
+                          <span className="text-sm font-semibold">{theme.name}</span>
+                          {state === "active" ? (
+                            <span className="rounded-full bg-primary px-1.5 py-px text-[10px] font-bold text-primary-foreground">On</span>
+                          ) : state === "upcoming" ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-primary/40 px-1.5 py-px text-[10px] font-semibold text-primary">
+                              <CalendarClock className="h-3 w-3" /> Booked
+                            </span>
+                          ) : null}
                         </span>
-                      ) : null}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
 
             {holiday ? (
               <div className="mt-5">
@@ -285,10 +304,11 @@ export default function PppoePortalPage() {
                   onChange={(w) => setHoliday({ ...holiday, window: w })}
                   holidayName={getPortalTheme(holiday.theme).name}
                   regularName={getPortalTheme(regular).name}
+                  season={seasonOfId(holiday.theme)}
                 />
               </div>
             ) : (
-              <p className="mt-4 text-xs text-muted-foreground">Tap a theme to book it, then choose the dates.</p>
+              <p className="mt-4 text-xs text-muted-foreground">Tap a theme to book it, then choose the dates. One holiday theme can be booked at a time.</p>
             )}
           </section>
         </div>
@@ -332,7 +352,7 @@ export default function PppoePortalPage() {
             <dl className="space-y-1.5 rounded-lg border border-border p-3 text-sm">
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Everyday theme</dt><dd className="font-medium">{getPortalTheme(regular).name}</dd></div>
               <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">Christmas theme</dt>
+                <dt className="text-muted-foreground">Holiday theme</dt>
                 <dd className="text-right font-medium">
                   {holiday ? `${getPortalTheme(holiday.theme).name} · ${formatRange(holiday.window.start, holiday.window.end)}` : "None"}
                 </dd>

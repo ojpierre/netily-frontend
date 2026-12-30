@@ -31,7 +31,7 @@ export interface ThemeStyles {
   successBg: string
   successPageBg: string
   // Layout variations
-  layoutType: "grid" | "list" | "featured" | "compact" | "bubbles" | "spotlight" | "pass" | "chat" | "vending" | "advent"
+  layoutType: "grid" | "list" | "featured" | "compact" | "bubbles" | "spotlight" | "pass" | "chat" | "vending" | "advent" | "resolutions"
   // Structural variations
   headerStyle: "centered" | "left-aligned" | "large-hero" | "minimal"
   cardShape: "rounded-2xl" | "rounded-3xl" | "rounded-none" | "rounded-lg"
@@ -965,6 +965,87 @@ export function getTheme(id: number): ThemeStyles {
         successBg: "bg-emerald-950/40",
         successPageBg: "min-h-screen bg-gradient-to-b from-[#050a1c] via-[#0a1634] to-[#13254d]",
       }
+    case 25: // Midnight Countdown - New Year: midnight indigo and champagne gold, fireworks over a skyline and a live countdown (NewYearBackdrop.tsx, NewYearGreeting.tsx); Grid/List apply
+      return {
+        layoutType: "grid",
+        headerStyle: "centered",
+        cardShape: "rounded-3xl",
+        ctaStyle: "full-width",
+        showPhoneBeforePlans: false,
+        showWifiIcon: true,
+        pageBg: "min-h-screen bg-gradient-to-b from-[#070a24] via-[#0e1240] to-[#1b1350]",
+        cardClass: "bg-[#0c0f33]/80 backdrop-blur-xl border border-[#e8c66a]/25 rounded-3xl shadow-2xl shadow-black/50",
+        headerBg: "bg-gradient-to-b from-[#2a2470]/70 to-transparent border-b border-[#e8c66a]/15",
+        headerText: "text-[#f6e7b8]",
+        headerSub: "text-indigo-200/85",
+        annBg: "bg-[#e8c66a]/10 border border-[#e8c66a]/25",
+        annText: "text-[#fbf1d2]",
+        annIcon: "text-[#e8c66a]",
+        planSelectedBorder: "border-[#e8c66a]",
+        planSelectedBg: "bg-[#e8c66a]/10",
+        planBorder: "border-white/10",
+        planBg: "bg-white/[0.04]",
+        planTitle: "text-white",
+        planSub: "text-indigo-200/75",
+        planPrice: "text-[#e8c66a]",
+        planPopularBg: "bg-[#d63a6f]",
+        planPopularText: "text-white",
+        inputBorder: "border-white/15",
+        inputBg: "bg-white/[0.06]",
+        inputText: "text-white",
+        inputPlaceholder: "placeholder:text-indigo-200/50",
+        ctaBg: "bg-gradient-to-r from-[#f3d98b] to-[#e0b54f] hover:from-[#f7e3a6] hover:to-[#e8c46c]",
+        ctaText: "text-[#120f3a] font-bold",
+        ctaHover: "hover:shadow-[#e8c66a]/30",
+        bodyText: "text-indigo-50",
+        mutedText: "text-indigo-200/75",
+        footerText: "text-indigo-200/60",
+        errorBg: "bg-red-950/50 border-red-500/40",
+        errorText: "text-red-300",
+        successBg: "bg-emerald-950/40",
+        successPageBg: "min-h-screen bg-gradient-to-b from-[#070a24] via-[#0e1240] to-[#1b1350]",
+      }
+    case 26: // Resolutions - New Year: plans as a ticked list on a ruled notepad (ResolutionPlans.tsx) over a sunrise, with confetti (NewYearBackdrop.tsx)
+      return {
+        layoutType: "resolutions",
+        headerStyle: "centered",
+        cardShape: "rounded-3xl",
+        ctaStyle: "full-width",
+        showPhoneBeforePlans: false,
+        showWifiIcon: false,
+        pageBg: "min-h-screen bg-gradient-to-b from-[#ffe3cf] via-[#fff3e6] to-[#fde4e8]",
+        // Modals and chat still use this; the main view puts the notepad straight on the page
+        cardClass: "bg-[#fffdf7] border border-[#f0dcc8] rounded-3xl shadow-xl shadow-[#c2410c]/10",
+        headerBg: "bg-transparent",
+        headerText: "text-[#1f2a44]",
+        headerSub: "text-[#5b6478]",
+        annBg: "bg-white/80 border border-[#f0dcc8]",
+        annText: "text-[#1f2a44]",
+        annIcon: "text-[#c2410c]",
+        planSelectedBorder: "border-[#c2410c]",
+        planSelectedBg: "bg-[#fff1e6]",
+        planBorder: "border-[#eadfd3]",
+        planBg: "bg-white",
+        planTitle: "text-[#1f2a44]",
+        planSub: "text-[#5b6478]",
+        planPrice: "text-[#c2410c]",
+        planPopularBg: "bg-[#1f9e95]",
+        planPopularText: "text-white",
+        inputBorder: "border-[#e5d6c6]",
+        inputBg: "bg-white",
+        inputText: "text-[#1f2a44]",
+        inputPlaceholder: "placeholder:text-[#8a91a3]",
+        ctaBg: "bg-[#c2410c] hover:bg-[#a3360a]",
+        ctaText: "text-white font-bold",
+        ctaHover: "hover:shadow-[#c2410c]/25",
+        bodyText: "text-[#2b3550]",
+        mutedText: "text-[#5b6478]",
+        footerText: "text-[#6b7286]",
+        errorBg: "bg-red-50 border-red-200",
+        errorText: "text-red-700",
+        successBg: "bg-[#fff1e6]",
+        successPageBg: "min-h-screen bg-gradient-to-b from-[#ffe3cf] via-[#fff3e6] to-[#fde4e8]",
+      }
     default: // Classic (1) - Grid Layout (Professional, ISP standard)
       return {
         layoutType: "grid",
@@ -1008,16 +1089,20 @@ export function getTheme(id: number): ThemeStyles {
   }
 }
 
-/** Display names of the portal themes (template ids 1-24), e.g. for router pickers. */
+/** Display names of the portal themes (template ids 1-26), e.g. for router pickers. */
 export const PORTAL_THEME_NAMES: Record<number, string> = {
   1: "Classic", 2: "Dark Mode", 3: "Gradient", 4: "Minimal", 5: "Vibrant", 6: "Corporate", 7: "Glass", 8: "Neon Noir",
   9: "Safari Warmth", 10: "Ocean Breeze", 11: "Midnight Luxury", 12: "Blossom", 13: "Neumorphic", 14: "Brutalist Sun",
   15: "Brutalist Ink", 16: "Cyber Orchid", 17: "Retro Terminal", 18: "Bubbles", 19: "Aurora Spotlight", 20: "Boarding Pass",
   21: "Chat Bundles", 22: "Wi-Fi Vending", 23: "Advent Calendar", 24: "Silent Night",
+  25: "Midnight Countdown", 26: "Resolutions",
 }
 
 /** Christmas themes get the snow backdrop and a "Merry Christmas" line in the header. */
 export const FESTIVE_TEMPLATE_IDS = [23, 24]
+
+/** New Year themes get the fireworks or confetti backdrop and a countdown / greeting line in the header. */
+export const NEW_YEAR_TEMPLATE_IDS = [25, 26]
 
 /** Name for a saved template id, including the +100 (list) / +200 (grid) layout forms. */
 export function portalThemeName(templateId?: number | null): string {

@@ -15,7 +15,16 @@
  * `data-portal-mode="light|dark"`.
  */
 
-export type PortalThemeId = "classic" | "midnight" | "sunrise" | "forest" | "aurora" | "yuletide" | "snowfall"
+export type PortalThemeId =
+  | "classic"
+  | "midnight"
+  | "sunrise"
+  | "forest"
+  | "aurora"
+  | "yuletide"
+  | "snowfall"
+  | "midnight-gala"
+  | "new-dawn"
 export type PortalThemeMode = "light" | "dark"
 
 export const DEFAULT_PORTAL_THEME: PortalThemeId = "classic"
@@ -52,15 +61,19 @@ interface ModeSpec {
   sidebarBlur?: string
   /** Colour of the falling snow (themes with `decor: "snow"`). */
   snow?: string
+  /** Five confetti colours (themes with `decor: "confetti"`). */
+  confetti?: string[]
 }
 
 /**
  * Seasonal decoration drawn by CSS only (no extra markup):
  *  - "lights": a string of twinkling Christmas bulbs along the bottom edge of the portal header
  *  - "snow": slow snowfall behind the page content
- * Both stop under prefers-reduced-motion.
+ *  - "fireworks": two gold and rose bursts blooming in turn at the end of the portal header
+ *  - "confetti": confetti drifting down behind the page content
+ * All stop under prefers-reduced-motion.
  */
-export type PortalDecor = "lights" | "snow"
+export type PortalDecor = "lights" | "snow" | "fireworks" | "confetti"
 
 export interface PortalTheme {
   id: PortalThemeId
@@ -136,6 +149,9 @@ const midnightDark: ModeSpec = {
 
 /** Gold star field for the Yuletide header. Fixed positions, so it never needs tiling. */
 const HEADER_STARS = "radial-gradient(circle at 8% 30%, oklch(0.9 0.11 88 / 0.9) 0 1px, transparent 1.6px),radial-gradient(circle at 22% 72%, oklch(0.9 0.11 88 / 0.6) 0 1px, transparent 1.6px),radial-gradient(circle at 37% 22%, oklch(0.9 0.11 88 / 0.75) 0 1px, transparent 1.6px),radial-gradient(circle at 55% 64%, oklch(0.9 0.11 88 / 0.55) 0 1px, transparent 1.6px),radial-gradient(circle at 71% 28%, oklch(0.9 0.11 88 / 0.85) 0 1px, transparent 1.6px),radial-gradient(circle at 86% 70%, oklch(0.9 0.11 88 / 0.6) 0 1px, transparent 1.6px),radial-gradient(circle at 94% 34%, oklch(0.9 0.11 88 / 0.7) 0 1px, transparent 1.6px)"
+
+const CONFETTI_LIGHT = ["oklch(0.62 0.17 35 / 0.8)", "oklch(0.78 0.14 82 / 0.85)", "oklch(0.62 0.11 190 / 0.75)", "oklch(0.5 0.14 330 / 0.7)", "oklch(0.68 0.11 245 / 0.75)"]
+const CONFETTI_DARK = ["oklch(0.72 0.16 40 / 0.85)", "oklch(0.86 0.13 85 / 0.85)", "oklch(0.76 0.11 190 / 0.8)", "oklch(0.68 0.17 330 / 0.8)", "oklch(0.74 0.11 245 / 0.8)"]
 
 export const PORTAL_THEMES: PortalTheme[] = [
   {
@@ -495,7 +511,136 @@ export const PORTAL_THEMES: PortalTheme[] = [
       snow: "oklch(1 0 0 / 0.85)",
     },
   },
+  // New Year themes
+  {
+    id: "midnight-gala",
+    name: "Midnight Gala",
+    description: "New Year's Eve in midnight indigo and champagne gold. A starry header where gold and rose fireworks burst in turn.",
+    traits: ["New Year", "Fireworks", "Light and dark"],
+    season: "New Year",
+    decor: "fireworks",
+    swatch: ["oklch(0.24 0.08 278)", "oklch(0.82 0.13 82)", "oklch(0.66 0.2 355)", "oklch(0.98 0.01 85)"],
+    radius: "1rem",
+    light: {
+      background: "oklch(0.98 0.01 85)",
+      foreground: "oklch(0.22 0.05 275)",
+      card: "oklch(0.997 0.005 85)",
+      secondary: "oklch(0.95 0.016 280)",
+      muted: "oklch(0.945 0.014 280)",
+      mutedForeground: "oklch(0.47 0.035 275)",
+      accent: "oklch(0.94 0.045 85)",
+      accentForeground: "oklch(0.36 0.09 70)",
+      border: "oklch(0.895 0.02 280)",
+      primary: "oklch(0.42 0.15 278)",
+      primaryForeground: "oklch(0.99 0.005 85)",
+      ring: "oklch(0.74 0.13 82)",
+      sidebar: "oklch(0.985 0.01 85)",
+      sidebarForeground: "oklch(0.36 0.05 275)",
+      sidebarPrimary: "oklch(0.42 0.15 278)",
+      sidebarAccent: "oklch(0.95 0.025 280)",
+      sidebarBorder: "oklch(0.9 0.02 280)",
+      slate: { hue: 280, chroma: 0.016 },
+      surface: "oklch(0.997 0.005 85)",
+      canvasImage:
+        "radial-gradient(42rem 24rem at 100% 0%, oklch(0.92 0.06 85 / 0.5), transparent 70%), radial-gradient(44rem 26rem at 0% 0%, oklch(0.9 0.05 280 / 0.45), transparent 70%)",
+      headerImage: `${HEADER_STARS}, linear-gradient(120deg, oklch(0.27 0.09 280), oklch(0.2 0.07 285))`,
+      headerForeground: "oklch(0.97 0.02 85)",
+      cardShadow: "0 8px 24px -14px oklch(0.3 0.1 280 / 0.35)",
+    },
+    dark: {
+      background: "oklch(0.14 0.04 278)",
+      foreground: "oklch(0.95 0.015 85)",
+      card: "oklch(0.19 0.045 278)",
+      secondary: "oklch(0.24 0.045 278)",
+      muted: "oklch(0.25 0.04 278)",
+      mutedForeground: "oklch(0.75 0.03 270)",
+      accent: "oklch(0.3 0.07 350)",
+      accentForeground: "oklch(0.95 0.015 85)",
+      border: "oklch(0.3 0.05 278)",
+      primary: "oklch(0.82 0.13 82)",
+      primaryForeground: "oklch(0.17 0.05 278)",
+      ring: "oklch(0.7 0.18 355)",
+      sidebar: "oklch(0.16 0.042 278)",
+      sidebarForeground: "oklch(0.82 0.03 270)",
+      sidebarPrimary: "oklch(0.84 0.13 82)",
+      sidebarAccent: "oklch(0.24 0.05 278)",
+      sidebarBorder: "oklch(0.27 0.045 278)",
+      slate: { hue: 278, chroma: 0.035 },
+      surface: "oklch(0.19 0.045 278)",
+      canvasImage:
+        "radial-gradient(48rem 26rem at 100% -6%, oklch(0.55 0.15 355 / 0.14), transparent 70%), radial-gradient(44rem 26rem at 0% 0%, oklch(0.5 0.13 278 / 0.22), transparent 70%)",
+      headerImage: `${HEADER_STARS}, linear-gradient(120deg, oklch(0.22 0.08 280), oklch(0.16 0.06 285))`,
+      headerForeground: "oklch(0.97 0.02 85)",
+      cardShadow: "0 8px 24px -14px oklch(0 0 0 / 0.55)",
+    },
+  },
+  {
+    id: "new-dawn",
+    name: "New Dawn",
+    description: "The first sunrise of the year. Warm coral and gold with a teal accent, and confetti drifting down behind your pages.",
+    traits: ["New Year", "Falling confetti", "Light and dark"],
+    season: "New Year",
+    decor: "confetti",
+    swatch: ["oklch(0.54 0.17 35)", "oklch(0.8 0.14 82)", "oklch(0.64 0.11 190)", "oklch(0.978 0.014 60)"],
+    radius: "1.125rem",
+    light: {
+      background: "oklch(0.978 0.014 60)",
+      foreground: "oklch(0.24 0.04 30)",
+      card: "oklch(0.997 0.006 60)",
+      secondary: "oklch(0.95 0.025 55)",
+      muted: "oklch(0.945 0.022 55)",
+      mutedForeground: "oklch(0.49 0.04 40)",
+      accent: "oklch(0.94 0.04 190)",
+      accentForeground: "oklch(0.36 0.08 195)",
+      border: "oklch(0.895 0.03 55)",
+      primary: "oklch(0.54 0.17 35)",
+      primaryForeground: "oklch(0.99 0.006 60)",
+      ring: "oklch(0.64 0.11 190)",
+      sidebar: "oklch(0.988 0.012 60)",
+      sidebarForeground: "oklch(0.4 0.05 35)",
+      sidebarPrimary: "oklch(0.54 0.17 35)",
+      sidebarAccent: "oklch(0.95 0.03 50)",
+      sidebarBorder: "oklch(0.9 0.03 55)",
+      slate: { hue: 50, chroma: 0.016 },
+      surface: "oklch(0.997 0.006 60)",
+      canvasImage:
+        "radial-gradient(46rem 26rem at 80% 0%, oklch(0.93 0.07 75 / 0.55), transparent 70%), radial-gradient(40rem 24rem at 0% 0%, oklch(0.93 0.04 190 / 0.35), transparent 70%)",
+      headerImage: "linear-gradient(120deg, oklch(0.5 0.16 30), oklch(0.44 0.13 355))",
+      headerForeground: "oklch(0.99 0.01 70)",
+      cardShadow: "0 10px 28px -16px oklch(0.54 0.17 35 / 0.35)",
+      confetti: CONFETTI_LIGHT,
+    },
+    dark: {
+      background: "oklch(0.16 0.035 300)",
+      foreground: "oklch(0.95 0.015 60)",
+      card: "oklch(0.21 0.04 300)",
+      secondary: "oklch(0.25 0.04 300)",
+      muted: "oklch(0.27 0.035 300)",
+      mutedForeground: "oklch(0.76 0.03 320)",
+      accent: "oklch(0.32 0.06 190)",
+      accentForeground: "oklch(0.95 0.015 60)",
+      border: "oklch(0.32 0.045 300)",
+      primary: "oklch(0.72 0.15 42)",
+      primaryForeground: "oklch(0.16 0.035 300)",
+      ring: "oklch(0.76 0.11 190)",
+      sidebar: "oklch(0.18 0.038 300)",
+      sidebarForeground: "oklch(0.84 0.03 320)",
+      sidebarPrimary: "oklch(0.74 0.15 42)",
+      sidebarAccent: "oklch(0.26 0.045 300)",
+      sidebarBorder: "oklch(0.29 0.04 300)",
+      slate: { hue: 300, chroma: 0.03 },
+      surface: "oklch(0.21 0.04 300)",
+      canvasImage:
+        "radial-gradient(48rem 28rem at 80% 110%, oklch(0.5 0.15 40 / 0.22), transparent 70%), radial-gradient(40rem 26rem at 0% 0%, oklch(0.4 0.1 300 / 0.3), transparent 70%)",
+      headerImage: "linear-gradient(120deg, oklch(0.38 0.12 25), oklch(0.3 0.1 330))",
+      headerForeground: "oklch(0.97 0.015 60)",
+      cardShadow: "0 10px 28px -14px oklch(0 0 0 / 0.6)",
+      confetti: CONFETTI_DARK,
+    },
+  },
 ]
+
+// New Year themes are appended to the list below (see NEW_YEAR_THEMES).
 
 export function isPortalThemeId(value: unknown): value is PortalThemeId {
   return typeof value === "string" && PORTAL_THEMES.some((t) => t.id === value)
@@ -568,6 +713,7 @@ function declarations(theme: PortalTheme, spec: ModeSpec, scheme: PortalThemeMod
   add("--portal-card-shadow", spec.cardShadow || "none")
   add("--portal-sidebar-blur", spec.sidebarBlur || "none")
   add("--portal-snow", spec.snow)
+  spec.confetti?.forEach((c, i) => add(`--portal-confetti-${i}`, c))
   if (spec.slate) {
     for (const [step, l] of SLATE_STEPS) {
       const c = step <= 100 ? spec.slate.chroma * 0.5 : spec.slate.chroma
@@ -597,8 +743,49 @@ const SNOW_LARGE = [[70, 40, 2], [250, 120, 1.3], [160, 230, 2.8], [300, 290, 1.
 const SNOW_IMAGE = [...SNOW_SMALL, ...SNOW_LARGE].map(flake).join(",")
 const SNOW_SIZE = [...SNOW_SMALL.map(() => "220px 220px"), ...SNOW_LARGE.map(() => "330px 330px")].join(",")
 
+// Confetti: elongated ellipses (paper strips) and round dots in five colours, on two tile
+// sizes like the snow. Each layer falls 660px per cycle (a multiple of both tiles).
+const piece = ([x, y, w, h, c]: number[]) =>
+  `radial-gradient(${w}px ${h}px at ${x}px ${y}px, var(--portal-confetti-${c}) 0 92%, transparent 100%)`
+// Most pieces sit on the larger tile, so the repeat is hard to spot.
+const CONFETTI_SMALL = [[38, 46, 2, 4.8, 0], [150, 120, 3.6, 1.8, 2], [96, 196, 2.4, 2.4, 4], [200, 18, 1.8, 4.4, 1]]
+const CONFETTI_LARGE = [
+  [24, 30, 2.2, 5.2, 3], [118, 64, 4, 1.8, 1], [262, 22, 2.6, 2.6, 0], [306, 108, 2, 5, 4], [72, 150, 3.8, 1.7, 2],
+  [196, 176, 2.2, 5.4, 0], [284, 236, 2.8, 2.8, 3], [140, 268, 4.2, 1.8, 4], [40, 300, 2, 4.6, 1], [230, 318, 3.6, 1.6, 2],
+]
+const CONFETTI_IMAGE = [...CONFETTI_SMALL, ...CONFETTI_LARGE].map(piece).join(",")
+const CONFETTI_SIZE = [...CONFETTI_SMALL.map(() => "220px 220px"), ...CONFETTI_LARGE.map(() => "330px 330px")].join(",")
+
+// A firework burst: thin rays (a repeating conic gradient) masked to a ring around the centre.
+const burst = (c: string) =>
+  `repeating-conic-gradient(from 8deg, ${c} 0 5deg, transparent 5deg 30deg)`
+const BURST_MASK = "radial-gradient(closest-side, transparent 30%, #000 36% 88%, transparent 100%)"
+
 function decorCss(id: string, decor: PortalDecor): string {
   const a = `[data-portal-theme="${id}"]`
+  if (decor === "fireworks") {
+    const shape =
+      `content:"";position:absolute;top:50%;width:30px;height:30px;margin-top:-15px;border-radius:50%;pointer-events:none;z-index:1;` +
+      `-webkit-mask:${BURST_MASK};mask:${BURST_MASK};opacity:0;transform:scale(.2)`
+    return [
+      `${a} .portal-header:not(.sticky),.portal-header${a}:not(.sticky){position:relative}`,
+      `${a} .portal-header::before{${shape};right:8px;background:${burst("oklch(0.86 0.14 85)")};animation:portal-burst 4.8s cubic-bezier(.15,.7,.3,1) infinite}`,
+      `${a} .portal-header::after{${shape};right:30px;width:22px;height:22px;margin-top:-20px;background:${burst("oklch(0.74 0.19 355)")};animation:portal-burst 4.8s cubic-bezier(.15,.7,.3,1) 2.4s infinite}`,
+      `@keyframes portal-burst{0%{opacity:0;transform:scale(.2)}8%{opacity:1}40%{opacity:.9;transform:scale(1)}62%,100%{opacity:0;transform:scale(1.08)}}`,
+      `@media (prefers-reduced-motion:reduce){${a} .portal-header::before{animation:none;opacity:.7;transform:none}${a} .portal-header::after{animation:none;opacity:0}}`,
+    ].join("\n")
+  }
+  if (decor === "confetti") {
+    return [
+      `${a} .portal-canvas,.portal-canvas${a}{isolation:isolate}`,
+      `${a} .portal-canvas::before,.portal-canvas${a}::before{content:"";position:fixed;left:-40px;right:-40px;top:-660px;bottom:0;` +
+        `z-index:-1;pointer-events:none;background-image:${CONFETTI_IMAGE};background-size:${CONFETTI_SIZE};will-change:transform;` +
+        `animation:portal-confetti-fall 40s linear infinite}`,
+      `.portal-canvas${a}::before{position:absolute}`,
+      `@keyframes portal-confetti-fall{to{transform:translate3d(0,660px,0)}}`,
+      `@media (prefers-reduced-motion:reduce){${a} .portal-canvas::before,.portal-canvas${a}::before{animation:none}}`,
+    ].join("\n")
+  }
   if (decor === "lights") {
     return [
       `${a} .portal-header:not(.sticky),.portal-header${a}:not(.sticky){position:relative}`,

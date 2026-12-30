@@ -1,4 +1,4 @@
-// Seasonal (Christmas) theme schedules. A schedule runs a seasonal theme between two
+// Seasonal (Christmas and New Year) theme schedules. A schedule runs a seasonal theme between two
 // local calendar dates (end inclusive, or open-ended); outside that window the user's
 // usual theme shows. Dates are local "YYYY-MM-DD" strings so they compare as text and
 // follow the device's own midnight.
@@ -13,7 +13,18 @@ export interface SeasonalSchedule {
   preset?: SeasonalPresetId
 }
 
-export type SeasonalPresetId = "holiday-season" | "december" | "christmas-week" | "open" | "custom"
+/** Which holiday a seasonal theme belongs to; it decides the date presets on offer. */
+export type Season = "christmas" | "new-year"
+
+export type SeasonalPresetId =
+  | "holiday-season"
+  | "december"
+  | "christmas-week"
+  | "new-year-week"
+  | "new-years-eve"
+  | "first-week"
+  | "open"
+  | "custom"
 export type ScheduleState = "upcoming" | "active" | "ended"
 
 export const SEASONAL_SCHEDULE_STORAGE_KEY = "netily-seasonal-schedule"
@@ -67,9 +78,11 @@ export interface SeasonalPreset {
 /**
  * Presets relative to today. Starts are pulled forward to today once their date has
  * passed, and presets that have already finished are left out.
- * The "season" is the coming December; in early January it is still last December's.
+ * Christmas: the "season" is the coming December; in early January it is still last December's.
+ * New Year: the coming 1 January; in January it is the one just past.
  */
-export function seasonalPresets(now: Date = new Date()): SeasonalPreset[] {
+export function seasonalPresets(now: Date = new Date(), season: Season = "christmas"): SeasonalPreset[] {
+  if (season === "new-year") return newYearPresets(now)
   const today = toLocalISODate(now)
   const year = now.getFullYear()
   const month = now.getMonth() + 1
@@ -100,6 +113,50 @@ export function seasonalPresets(now: Date = new Date()): SeasonalPreset[] {
       hint: "From 20 to 27 December",
       start: max(today, isoDate(seasonYear, 12, 20)),
       end: isoDate(seasonYear, 12, 27),
+    },
+    {
+      id: "open",
+      label: "Until I turn it off",
+      hint: "Starts today, no end date",
+      start: today,
+      end: null,
+    },
+  ]
+  return presets.filter((preset) => preset.end === null || preset.end >= today)
+}
+
+/** The year being welcomed: next year from February on, this year during January. */
+export function newYearFor(now: Date = new Date()): number {
+  return now.getMonth() === 0 ? now.getFullYear() : now.getFullYear() + 1
+}
+
+function newYearPresets(now: Date): SeasonalPreset[] {
+  const today = toLocalISODate(now)
+  const year = newYearFor(now)
+  const max = (a: string, b: string) => (a > b ? a : b)
+  const eveStart = isoDate(year - 1, 12, 29)
+
+  const presets: SeasonalPreset[] = [
+    {
+      id: "new-year-week",
+      label: "New Year week",
+      hint: "From 29 December, back to normal after 4 January",
+      start: max(today, eveStart),
+      end: isoDate(year, 1, 4),
+    },
+    {
+      id: "new-years-eve",
+      label: "New Year's Eve and Day",
+      hint: "Just the big night and the morning after",
+      start: max(today, isoDate(year - 1, 12, 31)),
+      end: isoDate(year, 1, 1),
+    },
+    {
+      id: "first-week",
+      label: "Through 7 January",
+      hint: "Covers the first week back at work",
+      start: max(today, eveStart),
+      end: isoDate(year, 1, 7),
     },
     {
       id: "open",

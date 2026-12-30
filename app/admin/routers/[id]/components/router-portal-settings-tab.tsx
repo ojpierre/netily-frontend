@@ -32,6 +32,8 @@ import {
   Store,
   Gift,
   Snowflake,
+  PartyPopper,
+  NotebookPen,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -59,7 +61,7 @@ import {
   holidayWindowState,
   type HolidayWindow,
 } from "@/components/settings/holiday-schedule-picker"
-import { formatRange, type SeasonalPresetId } from "@/lib/seasonal-schedule"
+import { formatRange, type Season, type SeasonalPresetId } from "@/lib/seasonal-schedule"
 import { cn } from "@/lib/utils"
 
 // ==========================================
@@ -368,6 +370,30 @@ const TEMPLATES: TemplateOption[] = [
       text: "text-amber-100",
     },
   },
+  {
+    id: 25,
+    name: "Midnight Countdown",
+    description: "New Year: midnight indigo and champagne gold, fireworks bursting over a city skyline and a live countdown to midnight that turns into Happy New Year. Works with Grid or List plans",
+    icon: <PartyPopper className="w-5 h-5" />,
+    preview: {
+      bg: "bg-gradient-to-b from-[#070a24] to-[#1b1350]",
+      card: "bg-[#0c0f33] border border-[#e8c66a]/25",
+      accent: "bg-[#e8c66a]",
+      text: "text-[#f6e7b8]",
+    },
+  },
+  {
+    id: 26,
+    name: "Resolutions",
+    description: "New Year: plans are a ticked list on a ruled notepad of Wi-Fi resolutions for the new year. Customers tick a line, then tap Get. Sunrise colours with confetti falling behind",
+    icon: <NotebookPen className="w-5 h-5" />,
+    preview: {
+      bg: "bg-gradient-to-b from-[#ffe3cf] to-[#fde4e8]",
+      card: "bg-[#fffdf7]",
+      accent: "bg-[#c2410c]",
+      text: "text-[#1f2a44]",
+    },
+  },
 ]
 
 // Themes grouped by how they lay out plans, so similar ones sit together
@@ -378,16 +404,23 @@ const CARD_GROUPS: { label: string; ids: number[] }[] = [
 ]
 const OWN_LAYOUT_IDS = [18, 19, 20, 21, 22]
 const CHRISTMAS_IDS = [23, 24]
+const NEW_YEAR_IDS = [25, 26]
+const HOLIDAY_IDS = [...NEW_YEAR_IDS, ...CHRISTMAS_IDS]
+const HOLIDAY_SETS: { season: Season; label: string; ids: number[] }[] = [
+  { season: "new-year", label: "New Year", ids: NEW_YEAR_IDS },
+  { season: "christmas", label: "Christmas", ids: CHRISTMAS_IDS },
+]
+const seasonOfTemplate = (id: number): Season => (NEW_YEAR_IDS.includes(id) ? "new-year" : "christmas")
 type ThemeGroup = "cards" | "own" | "christmas"
 
 const THEME_GROUPS: { value: ThemeGroup; label: string; short: string; count: number; hint: string }[] = [
   { value: "cards", label: "Card themes", short: "Cards", count: CARD_GROUPS.reduce((n, g) => n + g.ids.length, 0), hint: "Plans as cards. Works with the Grid or List layout below." },
   { value: "own", label: "Own layouts", short: "Layouts", count: OWN_LAYOUT_IDS.length, hint: "Each one presents plans its own way (bubbles, tickets, chat, vending…)." },
-  { value: "christmas", label: "Christmas", short: "Xmas", count: CHRISTMAS_IDS.length, hint: "Book a festive theme for dates. Your everyday theme comes back by itself." },
+  { value: "christmas", label: "Holidays", short: "Holidays", count: HOLIDAY_IDS.length, hint: "Book a New Year or Christmas theme for dates. Your everyday theme comes back by itself." },
 ]
 
 const groupOf = (id: number): ThemeGroup =>
-  CHRISTMAS_IDS.includes(id) ? "christmas" : OWN_LAYOUT_IDS.includes(id) ? "own" : "cards"
+  HOLIDAY_IDS.includes(id) ? "christmas" : OWN_LAYOUT_IDS.includes(id) ? "own" : "cards"
 
 const tplById = (id: number) => TEMPLATES.find((t) => t.id === id) || TEMPLATES[0]
 
@@ -742,7 +775,7 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
                 Portal Theme
               </CardTitle>
               <CardDescription>
-                Pick an everyday theme, and book a Christmas theme for the holidays if you like.
+                Pick an everyday theme, and book a New Year or Christmas theme for the holidays if you like.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -788,7 +821,7 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
                       themeGroup === g.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    {g.value === "christmas" && <Gift className="h-3.5 w-3.5" aria-hidden="true" />}
+                    {g.value === "christmas" && <PartyPopper className="h-3.5 w-3.5" aria-hidden="true" />}
                     <span className="sm:hidden">{g.short}</span>
                     <span className="hidden sm:inline">{g.label}</span>
                     <span className="rounded-full bg-muted px-1.5 text-[10px] tabular-nums text-muted-foreground">{g.count}</span>
@@ -822,27 +855,39 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
 
               {themeGroup === "christmas" && (
                 <div className="space-y-4">
-                  <div role="radiogroup" aria-label="Christmas themes" className="grid grid-cols-3 gap-2 sm:grid-cols-5 2xl:grid-cols-6">
-                    {CHRISTMAS_IDS.map((id) => {
-                      const booked = holiday?.templateId === id
-                      const state = booked && holiday ? holidayWindowState(holiday.window) : null
-                      return (
-                        <ThemeTile
-                          key={id}
-                          tpl={tplById(id)}
-                          selected={booked}
-                          tag={state === "active" ? "On" : state === "upcoming" ? "Booked" : undefined}
-                          onSelect={() => {
-                            setHoliday((h) => ({ templateId: id, window: h?.window ?? defaultHolidayWindow() }))
-                            setPreviewId(id)
-                          }}
-                        />
-                      )
-                    })}
-                  </div>
-                  {CHRISTMAS_IDS.includes(templateId) && (
+                  {HOLIDAY_SETS.map((set) => (
+                    <div key={set.season}>
+                      <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        {set.season === "new-year" ? <PartyPopper className="h-3 w-3" aria-hidden="true" /> : <Gift className="h-3 w-3" aria-hidden="true" />}
+                        {set.label}
+                      </p>
+                      <div role="radiogroup" aria-label={`${set.label} themes`} className="grid grid-cols-3 gap-2 sm:grid-cols-5 2xl:grid-cols-6">
+                        {set.ids.map((id) => {
+                          const booked = holiday?.templateId === id
+                          const state = booked && holiday ? holidayWindowState(holiday.window) : null
+                          return (
+                            <ThemeTile
+                              key={id}
+                              tpl={tplById(id)}
+                              selected={booked}
+                              tag={state === "active" ? "On" : state === "upcoming" ? "Booked" : undefined}
+                              onSelect={() => {
+                                // Keep the dates when switching within a season; a new season starts from its own presets
+                                setHoliday((h) => ({
+                                  templateId: id,
+                                  window: h && seasonOfTemplate(h.templateId) === set.season ? h.window : defaultHolidayWindow(new Date(), set.season),
+                                }))
+                                setPreviewId(id)
+                              }}
+                            />
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  {HOLIDAY_IDS.includes(templateId) && (
                     <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-foreground">
-                      {selectedTemplate.name} is set as your everyday theme, so it would stay after Christmas. Book it here instead and pick a card theme as your everyday one.
+                      {selectedTemplate.name} is set as your everyday theme, so it would stay after the holidays. Book it here instead and pick a card theme as your everyday one.
                     </p>
                   )}
                   {holiday ? (
@@ -858,10 +903,11 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
                         onChange={(w) => setHoliday({ ...holiday, window: w })}
                         holidayName={tplById(holiday.templateId).name}
                         regularName={selectedTemplate.name}
+                        season={seasonOfTemplate(holiday.templateId)}
                       />
                     </div>
                   ) : (
-                    <p className="text-xs text-muted-foreground">Tap a theme to book it, then choose the dates.</p>
+                    <p className="text-xs text-muted-foreground">Tap a theme to book it, then choose the dates. One holiday theme can be booked at a time.</p>
                   )}
                 </div>
               )}
@@ -1215,7 +1261,7 @@ export function RouterPortalSettingsTab({ routerId, isDemo = false }: RouterPort
 
 /** Small preview drawing of a theme (signature drawing or a mini card). */
 function ThemeThumb({ tpl }: { tpl: TemplateOption }) {
-  if (SIGNATURE_TEMPLATE_IDS.includes(tpl.id) || tpl.id === 24) return <SignatureThumb id={tpl.id} />
+  if (SIGNATURE_TEMPLATE_IDS.includes(tpl.id) || tpl.id === 24 || tpl.id === 25) return <SignatureThumb id={tpl.id} />
   return (
     <div className={`${tpl.preview.bg} flex aspect-[4/3] items-center justify-center p-2`}>
       <div className={`${tpl.preview.card} w-full rounded-md p-1.5 shadow-sm`}>
@@ -1405,8 +1451,53 @@ function PortalPreview({
 
 const THUMB_SNOW = "[background-image:radial-gradient(circle_at_8px_10px,#fff_0_1px,transparent_1.6px),radial-gradient(circle_at_26px_30px,#fff_0_0.8px,transparent_1.4px),radial-gradient(circle_at_40px_8px,#fff_0_1.2px,transparent_1.8px)] [background-size:46px_40px]"
 
-/** Tiny drawings of the signature layouts (and the Christmas themes) for the template picker. */
+/** Tiny drawings of the signature layouts (and the holiday themes) for the template picker. */
 function SignatureThumb({ id }: { id: number }) {
+  if (id === 25) {
+    return (
+      <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-b from-[#070a24] to-[#1b1350] p-2">
+        {/* two bursts and a skyline */}
+        <div className="absolute left-1.5 top-1 h-7 w-7 rounded-full [background:repeating-conic-gradient(#f6d98b_0_6deg,transparent_6deg_30deg)] [mask:radial-gradient(closest-side,transparent_30%,#000_36%_88%,transparent_100%)]" />
+        <div className="absolute right-1 top-3 h-5 w-5 rounded-full [background:repeating-conic-gradient(#ff6f9f_0_6deg,transparent_6deg_30deg)] [mask:radial-gradient(closest-side,transparent_30%,#000_36%_88%,transparent_100%)]" />
+        <svg viewBox="0 0 100 20" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-4 w-full" aria-hidden="true">
+          <path d="M0 20V9h7v-4h6v15h4V7h8v13h3V3h7v17h5V10h9v10h3V6h8v14h4V9h6v-3h5v14h5V8h10v12Z" fill="#0a0b2e" />
+        </svg>
+        <div className="relative mx-auto mt-2 w-4/5 rounded-md border border-[#e8c66a]/30 bg-[#0c0f33]/90 p-1">
+          <div className="mx-auto mb-1 h-1 w-1/2 rounded bg-[#e8c66a]" />
+          <div className="grid grid-cols-2 gap-0.5">
+            <div className="h-2.5 rounded-sm border border-[#e8c66a] bg-[#e8c66a]/15" />
+            <div className="h-2.5 rounded-sm border border-white/15" />
+          </div>
+          <div className="mt-1 h-1.5 rounded-sm bg-[#e8c66a]" />
+        </div>
+      </div>
+    )
+  }
+  if (id === 26) {
+    const confetti = ["left-[12%] top-[14%] bg-[#e8603c]", "left-[78%] top-[10%] bg-[#1f9e95]", "left-[88%] top-[40%] bg-[#f2b33d]", "left-[6%] top-[52%] bg-[#9b3c78]", "left-[50%] top-[6%] bg-[#5b8bd9]"]
+    return (
+      <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-b from-[#ffe3cf] to-[#fde4e8] px-3 pt-2">
+        {confetti.map((c, i) => (
+          <span key={i} className={`absolute h-1.5 w-1 rotate-45 rounded-[1px] ${c}`} />
+        ))}
+        <div className="relative overflow-hidden rounded-md shadow-sm ring-1 ring-[#f0dcc8]">
+          <div className="flex h-1.5 items-center justify-center gap-1 bg-[#1f2a44]">
+            {[0, 1, 2, 3].map((i) => <span key={i} className="h-0.5 w-0.5 rounded-full bg-[#fff4e8]" />)}
+          </div>
+          <div className="space-y-1 bg-[#fffdf7] p-1">
+            {[true, false, false].map((on, i) => (
+              <div key={i} className="flex items-center gap-1">
+                <span className={`h-1.5 w-1.5 rounded-[1px] border ${on ? "border-[#c2410c] bg-[#c2410c]" : "border-[#9aa3b8]"}`} />
+                <span className={`h-1 flex-1 rounded ${on ? "bg-[#ffd65a]" : "bg-[#e4e8f1]"}`} />
+                <span className="h-1.5 w-2.5 rounded-[1px] bg-[#1f2a44]" />
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="mx-auto mt-1 h-1.5 w-4/5 rounded bg-[#c2410c]" />
+      </div>
+    )
+  }
   if (id === 23) {
     const doors = ["bg-[#fbf3e4]", "bg-[#14513d]", "bg-[#f6d98b]", "bg-[#5e0b19]", "bg-[#fbf3e4]"]
     return (
@@ -1857,6 +1948,26 @@ function getTemplateStyles(id: number): TemplateStyles {
         inputStyles: "border-lime-400/40 bg-black/40 text-lime-100",
         ctaStyles: "bg-lime-300 text-[#02130a] font-bold shadow-[0_0_16px_rgba(132,204,22,0.35)]",
         footer: "text-lime-500/40",
+      }
+    case 25: // Midnight Countdown
+      return {
+        containerBg: "bg-gradient-to-b from-[#070a24] via-[#0e1240] to-[#1b1350]",
+        cardBg: "bg-[#0c0f33]/90 border border-[#e8c66a]/25",
+        headerBg: "bg-gradient-to-b from-[#2a2470]/70 to-transparent border-b border-[#e8c66a]/15",
+        headerIcon: "text-[#e8c66a]",
+        headerText: "text-[#f6e7b8]",
+        headerSubtext: "text-indigo-200/85",
+        announcementBg: "bg-[#e8c66a]/10 border border-[#e8c66a]/25",
+        announcementIcon: "text-[#e8c66a]",
+        announcementText: "text-[#fbf1d2]",
+        planSelected: "border-[#e8c66a] bg-[#e8c66a]/10 text-white",
+        planNormal: "border-white/10 bg-white/[0.04] text-white",
+        planTitle: "text-white",
+        planSub: "text-indigo-200/75",
+        planPrice: "text-[#e8c66a]",
+        inputStyles: "border-white/15 bg-white/[0.06] text-white",
+        ctaStyles: "bg-gradient-to-r from-[#f3d98b] to-[#e0b54f] text-[#120f3a] font-bold",
+        footer: "text-indigo-200/60",
       }
     case 24: // Silent Night
       return {

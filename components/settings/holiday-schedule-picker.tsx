@@ -10,6 +10,7 @@ import {
   formatScheduleDate,
   seasonalPresets,
   toLocalISODate,
+  type Season,
   type SeasonalPresetId,
 } from "@/lib/seasonal-schedule"
 
@@ -20,8 +21,8 @@ export interface HolidayWindow {
   end: string | null
 }
 
-export function defaultHolidayWindow(now = new Date()): HolidayWindow {
-  const p = seasonalPresets(now)[0]
+export function defaultHolidayWindow(now = new Date(), season: Season = "christmas"): HolidayWindow {
+  const p = seasonalPresets(now, season)[0]
   return { preset: p.id, start: p.start, end: p.end }
 }
 
@@ -32,8 +33,9 @@ export function holidayWindowState(w: HolidayWindow, today = toLocalISODate(new 
 }
 
 /**
- * Pick when a holiday theme runs: presets (Holiday season, All of December, Christmas
- * week, Until I remove it) or custom dates, plus a plain-language status line.
+ * Pick when a holiday theme runs: the season's presets (Christmas: Holiday season, All of
+ * December, Christmas week; New Year: New Year week, Eve and Day, Through 7 January; both:
+ * Until I remove it) or custom dates, plus a plain-language status line.
  * Controlled: the parent saves it with the rest of the form.
  */
 export function HolidaySchedulePicker({
@@ -41,17 +43,19 @@ export function HolidaySchedulePicker({
   onChange,
   holidayName,
   regularName,
+  season = "christmas",
   className,
 }: {
   value: HolidayWindow
   onChange: (next: HolidayWindow) => void
   holidayName: string
   regularName: string
+  season?: Season
   className?: string
 }) {
   const now = useMemo(() => new Date(), [])
   const today = toLocalISODate(now)
-  const presets = useMemo(() => seasonalPresets(now), [now])
+  const presets = useMemo(() => seasonalPresets(now, season), [now, season])
   const state = holidayWindowState(value, today)
   const customValid = !!value.start && (!value.end || value.end >= value.start)
 

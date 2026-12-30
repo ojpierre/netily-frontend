@@ -69,7 +69,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { toast } from "sonner"
 import { adminApi } from "@/lib/admin-api"
 import { COLOR_THEMES, useColorTheme, type ColorTheme } from "@/components/theme-provider"
-import { ChristmasThemesCard, MotionThemesCard } from "@/components/settings/motion-themes-card"
+import { ChristmasThemesCard, MotionThemesCard, NewYearThemesCard } from "@/components/settings/motion-themes-card"
 import { HotspotPruneSettingsCard } from "@/components/settings/hotspot-prune-settings"
 import { PaymentMethodPinSettingsCard } from "@/components/settings/payment-method-pin-settings"
 import { NotificationContactsCard } from "@/components/settings/notification-contacts-card"
@@ -647,6 +647,7 @@ function AppearanceTab() {
         </CardContent>
       </Card>
 
+      <NewYearThemesCard />
       <ChristmasThemesCard />
 
       <MotionThemesCard />

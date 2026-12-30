@@ -4,9 +4,10 @@ import { useId, type CSSProperties } from "react"
 import { cn } from "@/lib/utils"
 import { useColorTheme, type ColorTheme } from "@/components/theme-provider"
 import { lightStrings, pineRow, rooftops } from "@/lib/festive-art"
+import { burstRays, burstTips, bursts, confetti, skyline } from "@/lib/new-year-art"
 
 /*
- * Ambient background for the motion themes (including the Christmas ones). Purely decorative:
+ * Ambient background for the motion themes (including the Christmas and New Year ones). Purely decorative:
  * fixed behind the admin shell, aria-hidden, no pointer events, and only
  * transform / opacity / stroke-dashoffset animations so it stays cheap.
  * Styling and reduced-motion / paused handling live in globals.css (.nm-*).
@@ -450,6 +451,107 @@ function SleighRideBackdrop() {
   )
 }
 
+// ── New Year ───────────────────────────────────────────────────────────────
+
+const NY_BURSTS = bursts(6, 2027).map((b) => ({ ...b, d: burstRays(b.rays), tips: burstTips(b.rays) }))
+const NY_SKY_FRONT = skyline(170, 31)
+const NY_SKY_BACK = skyline(140, 7, 1.25)
+
+/** Midnight Fireworks: bursts blooming over a city skyline, with lit windows and rooftop beacons. */
+function MidnightFireworksBackdrop() {
+  return (
+    <>
+      <div className="nm-ny-stars" />
+      {NY_BURSTS.map((b, i) => (
+        <div
+          key={i}
+          className="nm-burst"
+          data-tone={b.tone}
+          style={{ left: `${b.x}%`, top: `${b.y}%`, "--nm-size": `${b.size * 2}px`, "--nm-dur": `${b.dur}s`, "--nm-delay": `${b.delay}s` } as Vars}
+        >
+          <span className="nm-burst-trail" />
+          <svg className="nm-burst-bloom" viewBox="-1 -1 2 2">
+            <path className="nm-burst-glow" d={b.d} />
+            <path className="nm-burst-rays" d={b.d} />
+          </svg>
+          <svg className="nm-burst-glitter" viewBox="-1 -1 2 2">
+            {b.tips.map((t, k) => (
+              <circle key={k} cx={t.x.toFixed(3)} cy={t.y.toFixed(3)} r={0.035} />
+            ))}
+          </svg>
+        </div>
+      ))}
+      <svg className="nm-skyline" viewBox="0 0 1000 170" preserveAspectRatio="xMidYMax slice">
+        <path className="nm-skyline-back" d={NY_SKY_BACK.d} transform="translate(0 30)" />
+        <path className="nm-skyline-front" d={NY_SKY_FRONT.d} />
+        {NY_SKY_FRONT.windows.map((w, i) => (
+          <rect
+            key={i}
+            className={cn("nm-sky-window", w.blink && "nm-sky-window-blink")}
+            x={w.x}
+            y={w.y}
+            width={w.w}
+            height={w.h}
+            rx={0.8}
+            style={{ "--nm-delay": `${w.delay}s` } as Vars}
+          />
+        ))}
+        {NY_SKY_FRONT.beacons.map((b, i) => (
+          <g key={i}>
+            <path className="nm-sky-aerial" d={`M${b.x} ${b.y + 9}V${b.y + 2}`} />
+            <circle className="nm-sky-beacon" cx={b.x} cy={b.y} r={1.8} style={{ "--nm-delay": `${b.delay}s` } as Vars} />
+          </g>
+        ))}
+      </svg>
+    </>
+  )
+}
+
+const DAWN_CONFETTI = confetti(28, 11, 1.35)
+const DAWN_CONFETTI_FAR = confetti(18, 47, 0.9)
+
+/** Confetti Dawn: the first sun of the year rising behind soft hills, with confetti tumbling down. */
+function ConfettiDawnBackdrop() {
+  const piece = (p: (typeof DAWN_CONFETTI)[number], i: number) => (
+    <span
+      key={i}
+      className="nm-confetti"
+      data-tone={p.tone}
+      data-shape={p.shape}
+      style={{
+        left: `${p.x}%`,
+        width: `${p.w}px`,
+        height: `${p.h}px`,
+        "--nm-dur": `${p.dur}s`,
+        "--nm-delay": `${p.delay}s`,
+        "--nm-drift": `${p.drift}px`,
+        "--nm-spin": p.spin,
+        // where the piece rests when motion is reduced
+        "--nm-still": `${Math.round((-p.delay / 18) * 80) + 4}%`,
+      } as Vars}
+    />
+  )
+  return (
+    <>
+      <div className="nm-dawn-sky" />
+      <div className="nm-dawn-sun" />
+      <div className="nm-confetti-field nm-confetti-far">{DAWN_CONFETTI_FAR.map(piece)}</div>
+      <svg className="nm-dawn-hills" viewBox="0 0 1000 200" preserveAspectRatio="xMidYMax slice">
+        <path className="nm-hill-back" d="M0 120C140 92 260 104 380 118S640 86 780 96 940 118 1000 108V200H0Z" />
+        <path className="nm-hill-mid" d="M0 150C120 128 250 140 360 152S600 122 740 132 900 156 1000 144V200H0Z" />
+        <path className="nm-hill-front" d="M0 178C160 162 300 172 470 180S780 160 1000 172V200H0Z" />
+      </svg>
+      <svg className="nm-streamers" viewBox="0 0 1000 120" preserveAspectRatio="none">
+        <path className="nm-streamer" data-tone={0} d="M-20 18C60 60 120 0 190 34S300 70 360 26" />
+        <path className="nm-streamer" data-tone={2} d="M1020 12C940 54 880 4 810 30S700 66 640 22" />
+        <path className="nm-streamer nm-streamer-thin" data-tone={1} d="M-20 40C80 70 150 24 240 52" />
+        <path className="nm-streamer nm-streamer-thin" data-tone={3} d="M1020 44C920 72 860 30 770 54" />
+      </svg>
+      <div className="nm-confetti-field">{DAWN_CONFETTI.map(piece)}</div>
+    </>
+  )
+}
+
 const BACKDROPS: Partial<Record<ColorTheme, () => React.JSX.Element>> = {
   "fibre-pulse": FibreBackdrop,
   airwave: AirwaveBackdrop,
@@ -458,6 +560,8 @@ const BACKDROPS: Partial<Record<ColorTheme, () => React.JSX.Element>> = {
   "fairy-lights": FairyLightsBackdrop,
   "gnome-village": GnomeVillageBackdrop,
   "sleigh-ride": SleighRideBackdrop,
+  "midnight-fireworks": MidnightFireworksBackdrop,
+  "confetti-dawn": ConfettiDawnBackdrop,
 }
 
 /** Renders the moving background when a motion theme is active, otherwise nothing. */

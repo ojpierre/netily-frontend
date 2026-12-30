@@ -48,6 +48,8 @@ export type ColorTheme =
   | 'fairy-lights'
   | 'gnome-village'
   | 'sleigh-ride'
+  | 'midnight-fireworks'
+  | 'confetti-dawn'
 
 interface NetilyThemeContextValue {
   /** The theme showing right now (a scheduled seasonal theme while it runs, otherwise the usual theme). */
@@ -112,6 +114,8 @@ export const COLOR_THEMES: { value: ColorTheme; label: string; preview: string }
   { value: 'fairy-lights', label: 'Fairy Lights', preview: 'linear-gradient(135deg,#1a1630,#be2132,#e6ac3d)' },
   { value: 'gnome-village', label: 'Gnome Village', preview: 'linear-gradient(135deg,#f3ece0,#b23a2e,#5f7d5a)' },
   { value: 'sleigh-ride', label: 'Sleigh Ride', preview: 'linear-gradient(135deg,#0c1530,#c8102e,#f2c14e)' },
+  { value: 'midnight-fireworks', label: 'Midnight Fireworks', preview: 'linear-gradient(135deg,#0b0f2e,#3b3f99,#e8c66a)' },
+  { value: 'confetti-dawn', label: 'Confetti Dawn', preview: 'linear-gradient(135deg,#fff1e6,#e8603c,#1f9e95)' },
 ]
 
 /**
@@ -124,7 +128,7 @@ export const MOTION_THEMES: {
   idea: string
   description: string
   spinner: string
-  season?: 'christmas'
+  season?: 'christmas' | 'new-year'
 }[] = [
   {
     value: 'fibre-pulse',
@@ -178,6 +182,22 @@ export const MOTION_THEMES: {
     description: "Santa and his reindeer fly past the moon over snowy rooftops with smoking chimneys, and a trail of gold sparkles runs under the header.",
     spinner: 'Peppermint swirl',
     season: 'christmas',
+  },
+  {
+    value: 'midnight-fireworks',
+    label: 'Midnight Fireworks',
+    idea: 'Fireworks over the city at midnight',
+    description: 'Fireworks bloom in gold, rose and teal over a sleeping city skyline, and a lit fuse burns along the header. Midnight indigo and champagne gold.',
+    spinner: 'Sparkler',
+    season: 'new-year',
+  },
+  {
+    value: 'confetti-dawn',
+    label: 'Confetti Dawn',
+    idea: 'The first sunrise of the new year',
+    description: 'The first sun of the year rises behind soft hills while confetti tumbles down, and a confetti ribbon runs under the header. Warm coral, gold and teal.',
+    spinner: 'Countdown clock',
+    season: 'new-year',
   },
 ]
 
