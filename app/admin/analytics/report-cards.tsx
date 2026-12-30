@@ -1,6 +1,6 @@
 "use client"
 
-// Reports page building blocks: headline KPI tiles, Plan Performance, Top customers and
+// Reports page building block: headline KPI tiles, Plan Performance, Top customers and
 // Network Data Flow. Everything is drawn from the shadcn theme tokens (--primary, --chart-*,
 // --card, --muted, --border) so the cards follow whichever colour theme and light/dark mode
 // the tenant picked in Settings → Appearance.
