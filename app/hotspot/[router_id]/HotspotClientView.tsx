@@ -1882,14 +1882,14 @@ export default function HotspotClientView({
   // RENDER: Payment Processing (receipt printer)
   // ==========================================
   if (paymentStatus === "sending" || paymentStatus === "waiting") {
-    const isUg = paymentLocale.country === "UG"
+    const isUg = paymentLocale.country === "UG" || paymentLocale.country === "TZ"
     return (
       <div className={`${theme.pageBg} flex items-center justify-center p-4`} style={{ fontFamily: portalFontFamily }}>
         <PaymentWaitingPrinter
           status={paymentStatus}
           planName={selectedPlan?.name || "Plan"}
           durationDisplay={selectedPlan?.duration_display || ""}
-          amountText={selectedPlan ? formatPaymentAmount(selectedPlan.price, selectedPlan.currency || paymentLocale.currency) : ""}
+          amountText={selectedPlan ? formatPaymentAmount(selectedPlan.price, (paymentLocale.country === "TZ" ? "TZS" : selectedPlan.currency || paymentLocale.currency)) : ""}
           countdown={countdown}
           totalSeconds={120}
           providerLabel={paymentLocale.provider}
@@ -2355,14 +2355,14 @@ export default function HotspotClientView({
               <BubblePlans
                 plans={paidPlans}
                 selectedId={selectedPlan?.id}
-                formatPrice={(p) => formatPaymentAmount(p.price, p.currency || paymentLocale.currency)}
+                formatPrice={(p) => formatPaymentAmount(p.price, (paymentLocale.country === "TZ" ? "TZS" : p.currency || paymentLocale.currency))}
                 onPick={selectPlanAndPay}
               />
             )}
             {isSpotlight && (
               <SpotlightPlans
                 plans={paidPlans}
-                formatPrice={(p) => formatPaymentAmount(p.price, p.currency || paymentLocale.currency)}
+                formatPrice={(p) => formatPaymentAmount(p.price, (paymentLocale.country === "TZ" ? "TZS" : p.currency || paymentLocale.currency))}
                 hideSpeed={portalConfig?.hide_plan_speed}
                 onPay={selectPlanAndPay}
               />
@@ -2370,7 +2370,7 @@ export default function HotspotClientView({
             {isChat && (
               <ChatPlans
                 plans={paidPlans}
-                formatPrice={(p) => formatPaymentAmount(p.price, p.currency || paymentLocale.currency)}
+                formatPrice={(p) => formatPaymentAmount(p.price, (paymentLocale.country === "TZ" ? "TZS" : p.currency || paymentLocale.currency))}
                 hideSpeed={portalConfig?.hide_plan_speed}
                 displayName={displayName}
                 logoUrl={logoError ? null : logoUrl}
@@ -2384,7 +2384,7 @@ export default function HotspotClientView({
             {isVending && (
               <VendingPlans
                 plans={paidPlans}
-                formatPrice={(p) => formatPaymentAmount(p.price, p.currency || paymentLocale.currency)}
+                formatPrice={(p) => formatPaymentAmount(p.price, (paymentLocale.country === "TZ" ? "TZS" : p.currency || paymentLocale.currency))}
                 hideSpeed={portalConfig?.hide_plan_speed}
                 displayName={displayName}
                 logoUrl={logoError ? null : logoUrl}
@@ -2394,7 +2394,7 @@ export default function HotspotClientView({
             {isAdvent && (
               <AdventPlans
                 plans={paidPlans}
-                formatPrice={(p) => formatPaymentAmount(p.price, p.currency || paymentLocale.currency)}
+                formatPrice={(p) => formatPaymentAmount(p.price, (paymentLocale.country === "TZ" ? "TZS" : p.currency || paymentLocale.currency))}
                 hideSpeed={portalConfig?.hide_plan_speed}
                 onPay={selectPlanAndPay}
               />
@@ -2402,7 +2402,7 @@ export default function HotspotClientView({
             {isResolutions && (
               <ResolutionPlans
                 plans={paidPlans}
-                formatPrice={(p) => formatPaymentAmount(p.price, p.currency || paymentLocale.currency)}
+                formatPrice={(p) => formatPaymentAmount(p.price, (paymentLocale.country === "TZ" ? "TZS" : p.currency || paymentLocale.currency))}
                 hideSpeed={portalConfig?.hide_plan_speed}
                 onPay={selectPlanAndPay}
               />
@@ -2410,7 +2410,7 @@ export default function HotspotClientView({
             {isPass && (
               <BoardingPassPlans
                 plans={paidPlans}
-                formatPrice={(p) => formatPaymentAmount(p.price, p.currency || paymentLocale.currency)}
+                formatPrice={(p) => formatPaymentAmount(p.price, (paymentLocale.country === "TZ" ? "TZS" : p.currency || paymentLocale.currency))}
                 hideSpeed={portalConfig?.hide_plan_speed}
                 carrier={displayName}
                 onPay={selectPlanAndPay}
@@ -2455,7 +2455,7 @@ export default function HotspotClientView({
                         </div>
                       </div>
                       <span className={`text-2xl font-bold ${theme.planPrice}`} style={brandingPriceStyle}>
-                        {formatPaymentAmount(plan.price, plan.currency || paymentLocale.currency)}
+                        {formatPaymentAmount(plan.price, (paymentLocale.country === "TZ" ? "TZS" : plan.currency || paymentLocale.currency))}
                       </span>
                     </div>
                   </button>
@@ -2500,7 +2500,7 @@ export default function HotspotClientView({
                       )}
                     </div>
                     <div className={`text-lg font-bold mt-2 ${theme.planPrice}`} style={brandingPriceStyle}>
-                      {formatPaymentAmount(plan.price, plan.currency || paymentLocale.currency)}
+                      {formatPaymentAmount(plan.price, (paymentLocale.country === "TZ" ? "TZS" : plan.currency || paymentLocale.currency))}
                     </div>
                   </div>
                 ) : theme.layoutType === "compact" ? (
@@ -2508,7 +2508,7 @@ export default function HotspotClientView({
                     <span className={`font-semibold text-sm block ${theme.planTitle}`}>{plan.name}</span>
                     <span className={`text-xs ${theme.planSub}`}>{plan.duration_display}</span>
                     <div className={`text-lg font-bold ${theme.planPrice}`} style={brandingPriceStyle}>
-                      {formatPaymentAmount(plan.price, plan.currency || paymentLocale.currency)}
+                      {formatPaymentAmount(plan.price, (paymentLocale.country === "TZ" ? "TZS" : plan.currency || paymentLocale.currency))}
                     </div>
                     {selectedPlan?.id === plan.id && <CheckCircle2 className="w-4 h-4 text-green-500 mx-auto mt-1" />}
                   </div>
@@ -2579,7 +2579,7 @@ export default function HotspotClientView({
                   </div>
                 <div className="text-right ml-3">
                   <span className={`text-xl font-bold ${theme.planPrice}`} style={brandingPriceStyle}>
-                    {formatPaymentAmount(plan.price, plan.currency || paymentLocale.currency)}
+                    {formatPaymentAmount(plan.price, (paymentLocale.country === "TZ" ? "TZS" : plan.currency || paymentLocale.currency))}
                   </span>
                 </div>
                 </div>

@@ -2046,6 +2046,7 @@ export interface BillingCycleSummary {
 // ==========================================
 
 export type PaymentMethodType =
+  | 'AZAMPAY_MOMO'
   | 'IOTEC_MOMO'
   | 'MPESA'
   | 'MPESA_NUMBER'

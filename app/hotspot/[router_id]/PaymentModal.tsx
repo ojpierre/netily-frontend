@@ -116,7 +116,7 @@ export default function PaymentModal({
             )}
           </div>
           <div className={`text-2xl font-bold mt-2 ${theme.planPrice}`} style={brandingPriceStyle}>
-            {formatPaymentAmount(selectedPlan.price, selectedPlan.currency || locale.currency)}
+            {formatPaymentAmount(selectedPlan.price, (locale.country === "TZ" ? "TZS" : selectedPlan.currency || locale.currency))}
           </div>
         </div>
 
@@ -137,14 +137,15 @@ export default function PaymentModal({
           </div>
         )}
 
+        {locale.country === "TZ" && <p role="status" className="mb-3 text-sm">AzamPay payments are not available yet. Please contact your provider.</p>}
         {/* CTA Button */}
         <button
           onClick={onPay}
-          disabled={!phoneNumber || !!phoneError || (targetDevice === "tv" && !tvMacVerified)}
+          disabled={locale.country === "TZ" || !phoneNumber || !!phoneError || (targetDevice === "tv" && !tvMacVerified)}
           className={`w-full py-4 font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg rounded-xl ${theme.ctaBg} ${theme.ctaText} ${theme.ctaHover}`}
           style={brandingCtaStyle}
         >
-          Pay {formatPaymentAmount(selectedPlan.price, selectedPlan.currency || locale.currency)} with {locale.provider}
+          Pay {formatPaymentAmount(selectedPlan.price, (locale.country === "TZ" ? "TZS" : selectedPlan.currency || locale.currency))} with {locale.provider}
         </button>
 
         <p className={`text-center text-xs mt-3 ${theme.footerText}`}>

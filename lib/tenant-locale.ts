@@ -1,5 +1,5 @@
 export type PaymentLocale = {
-  country: "KE" | "UG"
+  country: "KE" | "UG" | "TZ"
   currency: string
   dialCode: string
   phonePlaceholder: string
@@ -9,6 +9,12 @@ export type PaymentLocale = {
 }
 
 export function getPaymentLocale(country?: string | null, currency?: string | null): PaymentLocale {
+  if (country?.toUpperCase() === "TZ") return {
+    country: "TZ", currency: "TZS", dialCode: "255",
+    phonePlaceholder: "0712 345 678", provider: "AzamPay",
+    paymentNumberLabel: "Tanzanian Mobile Money Number",
+    showCancellationWarning: false,
+  }
   if (country?.toUpperCase() === "UG") return {
     country: "UG", currency: currency || "UGX", dialCode: "256",
     phonePlaceholder: "0772 123 456", provider: "Mobile Money",
@@ -31,6 +37,7 @@ export function normalizePaymentPhone(value: string, locale: PaymentLocale): str
 
 export function isValidPaymentPhone(value: string, locale: PaymentLocale): boolean {
   const digits = normalizePaymentPhone(value, locale)
+  if (locale.country === "TZ") return /^255[67]\d{8}$/.test(digits)
   return locale.country === "UG"
     ? /^256\d{9}$/.test(digits)
     : /^254[17]\d{8}$/.test(digits)
@@ -41,6 +48,6 @@ export function formatPaymentAmount(value: number | string, currency: string): s
   if (!Number.isFinite(amount)) return `${currency} ${value}`
   return `${currency} ${new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 0,
-    maximumFractionDigits: currency === "UGX" ? 0 : 2,
+    maximumFractionDigits: currency === "UGX" || currency === "TZS" ? 0 : 2,
   }).format(amount)}`
 }

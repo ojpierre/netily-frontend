@@ -45,6 +45,7 @@ import { toast } from "sonner"
 import { adminApi } from "@/lib/admin-api"
 import { useAdminAuth } from "@/app/admin/admin-auth-context"
 import { IotecSettingsDialog } from "./iotec-settings-dialog"
+import { AzamPaySettings } from "./azampay-settings"
 import { MpesaSettingsPanel } from "@/components/mpesa-settings-panel"
 import type { PaymentMethod, PaymentDashboardStats, IotecConfiguration } from "@/lib/types"
 
@@ -105,6 +106,7 @@ function PaymentMethodsContent() {
   const { requirePin, pinDialog } = usePaymentMethodPinGate()
   const { user, country, baseCurrency, localeLoading } = useAdminAuth()
   const isUganda = country === "UG"
+  const isTanzania = country === "TZ"
   const canManageIotec = !!user && (user.is_superuser || user.role === "admin")
   const [methods, setMethods] = useState<PaymentMethod[]>([])
   const [methodsLoading, setMethodsLoading] = useState(true)
@@ -173,14 +175,14 @@ function PaymentMethodsContent() {
   useEffect(() => {
     if (localeLoading) return
     if (isUganda) void fetchIotec()
-    else adminApi.getKopoKopoConfig().then((d: any) => setKopoConfig(d || {})).catch(() => {})
-  }, [isUganda, localeLoading, fetchIotec])
+    else if (!isTanzania) adminApi.getKopoKopoConfig().then((d: any) => setKopoConfig(d || {})).catch(() => {})
+  }, [isUganda, isTanzania, localeLoading, fetchIotec])
 
   // ── Split by gateway. Now that the backend actually returns
   // mpesa_configuration, this correctly excludes Daraja-linked methods
   // from the Tuma-backed channel cards. ──
   const darajaMethods = methods.filter((m) => !!m.mpesa_configuration)
-  const tumaMethods = methods.filter((m) => !m.mpesa_configuration && m.method_type !== "IOTEC_MOMO")
+  const tumaMethods = methods.filter((m) => !m.mpesa_configuration && m.method_type !== "IOTEC_MOMO" && m.method_type !== "AZAMPAY_MOMO")
 
   const bankMethod = tumaMethods.find((m) => m.method_type === "BANK_TRANSFER")
   const tillMethod = tumaMethods.find((m) => m.method_type === "MPESA_TILL")
@@ -242,6 +244,15 @@ function PaymentMethodsContent() {
       </div>
     )
   }
+
+  if (isTanzania) return (
+    <div className="flex flex-col gap-6 p-6">
+      <div><h1 className="text-2xl font-bold tracking-tight">Payments</h1>
+        <p className="text-sm text-muted-foreground mt-1">Manage your Tanzania payment gateway. Currency · TZS</p></div>
+      <AzamPaySettings canManage={canManageIotec} authorize={requirePin} />
+      {pinDialog}
+    </div>
+  )
 
   return (
         <><div className="flex flex-col gap-6 p-6 animate-in fade-in duration-300">
